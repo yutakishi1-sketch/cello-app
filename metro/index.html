@@ -34,6 +34,7 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 28px
 .stage { margin-inline: -10px; display: grid; justify-items: center; }
 /* 天文時計の文字盤：プラハの天文時計を下敷きに。拍ごとに金の輪が1こま回る */
 svg.clock { width: 100%; max-width: 460px; height: auto; display: block; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.word i { font-family: var(--f-latin); font-size: 1.5em; letter-spacing: .04em; color: var(--gold); margin-right: .7em; }
 .word { font-family: var(--f-fine); font-size: 12.5px; letter-spacing: .24em; color: var(--muted); text-align: center; min-height: 1.4em; margin-top: -4px; }
 .dots { display: none; }
 .play { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
@@ -144,7 +145,11 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
 <script>
 const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-const PRESETS = [[50, "ロングトーン"], [60, "ゆっくり"], [72, "いつもの"], [84, "少し速く"], [100, "仕上げ"], [120, "速く"], [135, "もっと速く"], [150, "アレグロ"], [175, "プレスト"], [200, "とても速く"]];
+// 速さは楽譜と同じ音楽用語（イタリア語）で出す（2026-12-25 本人「専門用語表記に変えよう。覚えるために」）。[この速さから, 用語, 読み, 意味]
+const TERMS = [[0, "Largo", "ラルゴ", "幅広く、とてもゆっくり"], [60, "Larghetto", "ラルゲット", "ラルゴより少し速く"], [66, "Adagio", "アダージョ", "ゆっくり"], [76, "Andante", "アンダンテ", "歩く速さ"],
+  [98, "Moderato", "モデラート", "中くらい"], [112, "Allegretto", "アレグレット", "やや速く"], [120, "Allegro", "アレグロ", "速く・快活に"], [156, "Vivace", "ヴィヴァーチェ", "生き生きと速く"], [176, "Presto", "プレスト", "とても速く"], [200, "Prestissimo", "プレスティッシモ", "できるだけ速く"]];
+const termOf = b => TERMS.reduce((a, x) => b >= x[0] ? x : a);
+const PRESETS = [50, 60, 72, 84, 100, 112, 120, 160, 180, 200];
 let ac = null, wake = null;
 const m = { bpm: 72, beats: 4, sub: false, on: false, next: 0, tick: 0, timer: 0, taps: [] };
 function actx() { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); return ac; }
@@ -250,19 +255,19 @@ const clock = (() => {
     setBeats(n) { dial.setBeats(n, grp(n)); },
   };
 })();
-function word(b) { return b < 56 ? "ラルゴ（とてもゆっくり）" : b < 72 ? "アダージョ（ゆっくり）" : b < 92 ? "アンダンテ（歩く速さ）" : b < 116 ? "モデラート（中くらい）" : b < 150 ? "アレグロ（速く）" : "プレスト（とても速く）"; }
 function setBpm(v) {
   m.bpm = Math.max(30, Math.min(300, Math.round(v)));
-  $("bpm").value = m.bpm; if (document.activeElement !== $("bpmNum")) $("bpmNum").value = m.bpm; $("word").textContent = word(m.bpm); store.set("mt-bpm", String(m.bpm));
+  $("bpm").value = m.bpm; if (document.activeElement !== $("bpmNum")) $("bpmNum").value = m.bpm; const w = termOf(m.bpm), it = document.createElement("i"); it.lang = "it"; it.textContent = w[1]; $("word").replaceChildren(it, w[2] + "・" + w[3]); store.set("mt-bpm", String(m.bpm));
   document.querySelectorAll("#presets button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.v) === m.bpm)));
 }
 function dots() { const d = $("dots"); d.innerHTML = ""; for (let i = 0; i < m.beats; i++) { const x = document.createElement("i"); if (i === 0 && m.beats > 1) x.className = "first"; d.append(x); } }
 function render() { $("go").textContent = m.on ? "■ 止める" : "▶ 鳴らす"; $("go").classList.toggle("stop", m.on); }
 
-PRESETS.forEach(([v, label]) => {
+PRESETS.forEach(v => {
+  const [, label, yomi] = termOf(v);
   const b = document.createElement("button"); b.type = "button"; b.className = "ghost"; b.dataset.v = v;
   const n = document.createElement("b"); n.textContent = v; const s = document.createElement("small"); s.textContent = label;
-  b.append(n, s); b.setAttribute("aria-label", label + " ♩=" + v); b.addEventListener("click", () => setBpm(v)); $("presets").append(b);
+  s.lang = "it"; b.append(n, s); b.setAttribute("aria-label", yomi + " ♩=" + v); b.addEventListener("click", () => setBpm(v)); $("presets").append(b);
 });
 m.beats = Math.min(12, Number(store.get("mt-beats")) || 4); $("beats").value = String(m.beats); $("beatsOut").textContent = beatName(m.beats); clock.setBeats(m.beats);
 m.sub = store.get("mt-sub") === "1"; $("sub8").checked = m.sub;
