@@ -204,7 +204,7 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
     <div class="ornate board"><div class="fb" id="fb"></div></div>
     <div class="ornate info" id="info" aria-live="polite"></div>
     <div class="ornate board hand">
-      <h2>手の形（どのポジションでも同じ）</h2>
+      <h2>手の形</h2>
       <div class="fingers">
         <div><span class="dot medal">1</span>人差し指</div>
         <div><span class="dot medal">2</span>中指</div>
@@ -486,7 +486,7 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
 })();
 </script>
 
-<style>/* iPad・パソコンの広い画面では、幅を広げて指板も大きくする（スマホはこれまでどおり） */
+<style>/* iPad・パソコンの広い画面では、幅を広げる（スマホはこれまでどおり） */
 @media (min-width: 700px) {
   .wrap { max-width: 760px; }
   .fb { --rowh: 58px !important; grid-template-columns: 52px repeat(4, minmax(0, 1fr)); }
@@ -497,8 +497,19 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
   .dot.nm { width: 44px; height: 44px; font-size: 21px; } .dot.nm.acc { width: 36px; height: 36px; font-size: 16px; }
   .now .dot { width: 76px; height: 76px; font-size: 38px; }
   .now .big, .info .big { font-size: 56px; }
-  .fingers .dot { width: 56px; height: 56px; font-size: 30px; }
+  .fingers .dot { width: 46px; height: 46px; font-size: 25px; }
   .info p, .hand p, .pcard p { font-size: 15px; }
+  /* 指板の画面は、スクロールせずに全部見える大きさにする（2026-12-25 本人「iPad でスクロールしないといけないから、収まるサイズに」）。
+     左に指板、右に見出し・ポジション・押した音・手の形。1段の高さは画面の高さから決める（62=上の切り替え、16=下の余白、70=弦の名前と枠、18段） */
+  #v-board:not([hidden]) { grid-template: "fb head" auto "fb chips" auto "fb info" auto "fb hand" auto "fb ." 1fr / minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px 20px; align-items: start; }
+  #v-board > .head { grid-area: head; } #v-board > #pos-chips { grid-area: chips; --n: 4 !important; } #v-board > #info { grid-area: info; position: relative; bottom: auto; min-height: 118px; padding: 16px 18px; } #v-board > .hand { grid-area: hand; }
+  #v-board > .board:not(.hand) { grid-area: fb; }
+  #v-board .fb { --rowh: clamp(24px, calc((100dvh - 62px - 16px - 70px) / 18), 58px) !important; --d: calc(var(--rowh) - 4px); }
+  #v-board .bridge { display: none; }
+  #v-board .dot.nm, #v-board .dot.f { width: min(46px, var(--d)) !important; height: min(46px, var(--d)) !important; font-size: min(25px, calc(var(--d) * .58)) !important; }
+  #v-board .dot.nm.acc:not(.medal) { width: min(36px, calc(var(--d) * .86)) !important; height: min(36px, calc(var(--d) * .86)) !important; font-size: min(17px, calc(var(--d) * .48)) !important; }
+  #v-board .fb .dot.open { height: min(30px, var(--d)); font-size: min(22px, calc(var(--d) * .66)); }
+  #v-board .fb .dot::before { content: ""; position: absolute; inset: -2px -28px; }   /* 段が低くなっても、横に広く押せるように */
 }
 </style>
 
