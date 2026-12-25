@@ -50,7 +50,7 @@
   // 使う音を先に読み込んでおく（読み込めたら true）
   async function prepare(ctx, midis) {
     if (!(await loadScript())) return false;
-    try { await Promise.all([...new Set(midis.map(near))].map(m => decode(ctx, m))); return true; }
+    try { await Promise.all([...new Set(midis.map(near))].map(m => decode(ctx, m))).then(r => { if (r.some(x => !x)) throw new Error("録音の無い音がありました"); }); return true; }
     catch (e) { console.warn("チェロの録音を開けませんでした", e); return false; }
   }
 
@@ -70,39 +70,40 @@
     return src;
   }
 
-  // 録音の倍音の強さ（音色）を測る。録音にはビブラート（±5〜8セント）があるので、各倍音の近く ±1.5% で一番強いところを取る
-  const waves = {};
-  function harmonics(s, midi, n = 24) {
-    const b = s.buf, sr = b.sampleRate, d = b.getChannelData(0), i0 = Math.floor(1.0 * sr), i1 = Math.min(d.length, Math.floor(2.5 * sr));
-    const f0 = 440 * Math.pow(2, (midi - 69) / 12), amps = [];
-    for (let k = 1; k <= n; k++) {
-      let best = 0;
-      for (let dev = -0.015; dev <= 0.0151; dev += 0.005) {
-        const f = k * f0 * (1 + dev); if (f > sr / 4 - 200) break;      // 1つおきに見るので、測れるのは sr/4 まで（チェロの音色には十分）
-        const w = 2 * Math.PI * f * 2 / sr, cw = 2 * Math.cos(w); let s1 = 0, s2 = 0;
-        for (let i = i0; i < i1; i += 2) { const s0 = d[i] + cw * s1 - s2; s2 = s1; s1 = s0; }
-        const mag = Math.sqrt(s1 * s1 + s2 * s2 - cw * s1 * s2);
-        if (mag > best) best = mag;
-      }
-      amps.push(best);
+  // 録音の高さの揺れ（ビブラート ±5〜8セント）を取る: 0.02秒ごとに高さを測り、いつも同じ高さになるように読み進める速さを変えて録り直す
+  const steady = {};
+  // 測る幅のぶん揺れを小さく見積もるので、同じことを3回くり返す（1回で±5セント→3回で±1〜2セント）
+  const flatten = (ctx, s, midi) => { let q = s; for (let i = 0; i < 3; i++) q = flattenOnce(ctx, q, midi); return q; };
+  function flattenOnce(ctx, s, midi) {
+    const b = s.buf, sr = b.sampleRate, d = b.getChannelData(0), f0 = 440 * Math.pow(2, (midi - 69) / 12), hop = Math.floor(0.02 * sr), T = sr / f0;
+    // 高さは「数周期あとの波形といちばん重なるずれ」で測る（周期の数をまとめると、わずかな揺れまで分かる）
+    const n = Math.max(4, Math.round(0.03 * f0)), win = Math.floor(0.05 * sr), r = [];
+    for (let i = 0; i + win + n * T * 1.03 < d.length; i += hop) {
+      const score = lag => { let c = 0, e = 0; for (let k = 0; k < win; k += 2) { c += d[i + k] * d[i + k + lag]; e += d[i + k + lag] * d[i + k + lag]; } return c / Math.sqrt(e || 1); };
+      let best = 0, bv = -Infinity; const lo = Math.floor(n * T * 0.985), hi = Math.ceil(n * T * 1.015), v = [];
+      for (let lag = lo; lag <= hi; lag++) { const x = score(lag); v.push(x); if (x > bv) { bv = x; best = lag - lo; } }
+      const y0 = v[best - 1], y2 = v[best + 1], p = y0 != null && y2 != null ? (y0 - y2) / (2 * (y0 - 2 * bv + y2) || 1) : 0;
+      r.push(n * T / (lo + best + p));                       // 1 より大きい＝高い
     }
-    const top = Math.max(...amps) || 1;
-    return amps.map(a => a / top);
+    const sm = r.map((_, i) => { const w = r.slice(Math.max(0, i - 1), i + 2).sort((a, b) => a - b); return w[w.length >> 1]; });
+    const at = pos => { const x = Math.max(0, Math.min(sm.length - 1.001, (pos - win / 2 - n * T / 2) / hop)), i = Math.floor(x); return sm[i] + ((sm[i + 1] ?? sm[i]) - sm[i]) * (x - i); };
+    const out = ctx.createBuffer(b.numberOfChannels, b.length, sr), ch = [...Array(b.numberOfChannels).keys()].map(c => [b.getChannelData(c), out.getChannelData(c)]);
+    let pos = 0, len = 0;
+    for (; len < b.length && pos < b.length - 2; len++) { const i = Math.floor(pos), f = pos - i; ch.forEach(([x, o]) => { o[len] = x[i] + (x[i + 1] - x[i]) * f; }); pos += 1 / at(pos); }
+    // 繰り返しのつなぎ目は、周期のちょうど整数倍だけ離して、波の山をそろえる
+    const x = Math.floor(XF * sr), end = Math.min(len - 10, Math.floor(2.7 * sr)), start = Math.round(end - Math.floor((end - 0.9 * sr) / T) * T);
+    ch.forEach(([, o]) => { const c = o.slice(); for (let i = 0; i < x; i++) { const w = i / x; o[end - x + i] = c[end - x + i] * (1 - w) + c[start - x + i] * w; } });
+    return { buf: out, a: start / sr, b: end / sr };
   }
-  // 止めるまで鳴らし続ける（調弦の基準の音）。録音そのものはビブラートで高さが揺れるので、
-  // 録音から測ったチェロの音色（倍音の強さ）を、揺れのない正確な高さで鳴らす。戻り値の stop() で、ふわっと止まる
-  function hold(ctx, midi, { gain = 0.22, rate = 1 } = {}) {
+  // 止めるまで鳴らし続ける（調弦の基準の音）。本物の録音を、揺れを取った正確な高さで繰り返す。戻り値の stop() で、ふわっと止まる
+  function hold(ctx, midi, { gain = 1.1, rate = 1 } = {}) {
     const m = near(midi), s = cache[m]; if (!s) return null;
-    if (!waves[m]) waves[m] = harmonics(s, m);
-    const amps = waves[m], real = new Float32Array(amps.length + 1), imag = new Float32Array(amps.length + 1);
-    amps.forEach((a, k) => { imag[k + 1] = a; });
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
-    o.setPeriodicWave(ctx.createPeriodicWave(real, imag));
-    o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12) * rate;
+    const q = steady[m] = steady[m] || flatten(ctx, s, m), src = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime;
+    src.buffer = q.buf; src.loop = true; src.loopStart = q.a; src.loopEnd = q.b; src.playbackRate.value = Math.pow(2, (midi - m) / 12) * rate;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.12);
-    o.connect(g).connect(ctx.destination); o.start(t);
-    return { stop(fade = 0.25) { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + fade); try { o.stop(n + fade + 0.02); } catch (e) { /* もう止まっている */ } } };
+    src.connect(g).connect(ctx.destination); src.start(t, 0.12);
+    return { stop(fade = 0.25) { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(g.gain.value, n); g.gain.linearRampToValueAtTime(0, n + fade); try { src.stop(n + fade + 0.02); } catch (e) { /* もう止まっている */ } } };
   }
 
-  window.CelloVoice = { prepare, note, hold, ready: () => !!window.CELLO_SAMPLES };
+  window.CelloVoice = { load: loadScript, prepare, note, hold, ready: () => !!window.CELLO_SAMPLES };
 })();
