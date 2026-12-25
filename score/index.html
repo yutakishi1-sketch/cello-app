@@ -112,6 +112,9 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 21px; letter-sp
 .versions { display: flex; flex-wrap: wrap; gap: 6px; }
 .versions button { font: inherit; font-size: 13px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); background: none; color: var(--ink-2, #cfcabe); cursor: pointer; }
 .versions button[aria-pressed="true"] { border-color: var(--gold); background: rgba(201,165,78,.18); color: #f0d98f; }
+.works { display: flex; width: fit-content; max-width: 100%; margin: 0 0 14px; border: 1px solid var(--gold-dim); }
+.works button { font: inherit; font-size: 13px; background: none; color: var(--gold-soft); border: 0; padding: 0 14px; min-height: 40px; letter-spacing: .06em; white-space: nowrap; cursor: pointer; }
+.works button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); font-weight: 700; }
 .duo { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .duo .names-sw + .names-sw { border: 0; gap: 8px; }
 .duo .names-sw + .names-sw button { border: 1px solid var(--gold-dim); }
@@ -3084,7 +3087,7 @@ SONGS.forEach(s => {
 SHELVES.forEach(([name, full], i) => {
   const list = [...BOOKS.values()].filter(b => b.z[0] === i).sort((a, b) => a.z[1] - b.z[1]).map(b => Object.assign({}, b.head, { openId: b.open.id, bookOf: b.k })); if (!list.length) return;
   list.forEach((s, li) => {
-    if (FLAT) { shelfItems.push(coverOf(s, li === 0 ? name : "")); return; }
+    if (FLAT) { const c = coverOf(s, ""); c.dataset.zone = name; shelfItems.push(c); return; }
     if (li === 0) { const mark = document.createElement("span"); mark.className = "stage-mark"; mark.title = full; mark.setAttribute("aria-label", full); mark.textContent = name; shelfItems.push(mark); }
     // 背表紙: 題名の（…）は省き、長さで本の高さと厚みを決める。色は曲ごとに決まった夜の色（赤は使わない）
     const a = document.createElement("a"); a.href = "#" + s.openId; a.dataset.g = s.bookOf; a.className = "book" + (s.priv ? " priv" : ""); a.title = s.title;
@@ -3107,6 +3110,22 @@ SHELVES.forEach(([name, full], i) => {
     shelfItems.push(a);
   });
 });
+// 作品（ドラマ・アニメ）で使われた曲だけを見る切り替え（2026-12-25 本人「カルテットの曲はカルテットで、四月は君の嘘の曲は四月は君の嘘で分けてほしい」）。
+// 「ぜんぶ」の並び（第1・第4の曲が上）はそのまま。曲を足すときは、ここに曲の id を書く
+const WORKS = [["カルテット", ["ens-bk-m-moldau", "ens-cavalleria", "ens-bk-m-je-te-veux", "minuet", "schubert-ave-maria", "bach-prelude", "ens-bk-m-vie-en-rose"]],
+  ["四月は君の嘘", ["debussy-clair", "twinkle"]]];
+let work = null;   // いま見ている作品（null＝ぜんぶ）
+{
+  const keyOf = id => { const s = SONGS.find(x => x.id === id); return s && (s.group || s.id); };
+  const row = document.createElement("div"); row.className = "works"; row.setAttribute("role", "group"); row.setAttribute("aria-label", "作品で分ける");
+  [["ぜんぶ", null], ...WORKS.map(([n, ids]) => [n, new Set(ids.map(keyOf).filter(k => BOOKS.has(k)))])].forEach(([n, keys]) => {
+    if (keys && !keys.size) return;
+    const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", String(!keys));
+    b.addEventListener("click", () => { work = keys; row.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); packShelves(); });
+    row.append(b);
+  });
+  if (FLAT) toc.append(row);
+}
 const bookcase = document.createElement("div"); bookcase.className = "toc-row bookcase"; toc.append(bookcase);
 // 棚の幅に入るだけ本を並べ、入りきらない分は次の棚へ（幅が変わったら並べ直す）
 function packShelves() {
@@ -3115,9 +3134,12 @@ function packShelves() {
   if (FLAT) {   // 平置き: 棚1段に横長は5冊・スマホ（640px 未満）は3冊
     const per = innerWidth < 640 ? 3 : 5;
     // レベルが変わる所で棚を改める（どの本がどの Lv か、棚ごとに分かるように。2026-11-20）
-    let row = null, n = 0;
-    shelfItems.forEach(it => {
-      if (!row || n >= per || (it.querySelector(".lv") && n > 0)) { row = document.createElement("div"); row.className = "shelf flat"; row.style.setProperty("--per", per); bookcase.append(row); n = 0; }
+    let row = null, n = 0, zone = null;
+    shelfItems.filter(it => !work || work.has(it.dataset.g)).forEach(it => {
+      const turn = it.dataset.zone !== zone; zone = it.dataset.zone;
+      const old = it.querySelector(".lv"); if (old) old.remove();
+      if (turn) { const m = document.createElement("span"); m.className = "lv"; m.textContent = zone; it.append(m); }
+      if (!row || n >= per || (turn && n > 0)) { row = document.createElement("div"); row.className = "shelf flat"; row.style.setProperty("--per", per); bookcase.append(row); n = 0; }
       row.append(it); n++;
     });
     fitTitles();
