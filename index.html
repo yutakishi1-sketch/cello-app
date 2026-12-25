@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <style>
-/* アプリの外枠：上は余白だけ、下に5つのタブ。各ページは中の窓（iframe）で開いたままにして、切り替えても止まらない */
+/* アプリの外枠：上は余白だけ、下に4つのタブ。各ページは中の窓（iframe）で開いたままにして、切り替えても止まらない */
 :root { color-scheme: dark; --bar: #080c16; --bg: #0a0f1a; --ink: #ebe7dc; --muted: #8f95a1; --gold: #c9a54e; --frame: #3a3322; --line: #22304a; --panel: #0f1727;
   --f-body: "Zen Old Mincho", "Hiragino Mincho ProN", serif; --f-display: "Hiragino Mincho ProN", "Yu Mincho", serif; }
 * { box-sizing: border-box; }
@@ -24,7 +24,7 @@ html, body { margin: 0; height: 100%; background: var(--bar); color: var(--ink);
 .views iframe { position: absolute; inset: 0; width: 1px; min-width: 100%; height: 100%; border: 0; background: var(--bg); }
 .views iframe[hidden] { display: block !important; visibility: hidden; pointer-events: none; }
 /* 下の帯：iPhone の下の余白（ホームのバー分）は空けず、アイコンを画面の一番下ぎりぎりに置いて画面を広く使う（本人の希望） */
-nav.tabs { background: var(--bar); border-top: 1px solid var(--frame); padding: 8px max(6px, env(safe-area-inset-right, 0px)) max(6px, calc(env(safe-area-inset-bottom, 0px) - 24px)) max(6px, env(safe-area-inset-left, 0px)); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 40px; }
+nav.tabs { background: var(--bar); border-top: 1px solid var(--frame); padding: 8px max(6px, env(safe-area-inset-right, 0px)) max(6px, calc(env(safe-area-inset-bottom, 0px) - 24px)) max(6px, env(safe-area-inset-left, 0px)); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 40px; }
 nav.tabs button { all: unset; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 44px; cursor: pointer; color: var(--muted); font-size: 10px; letter-spacing: .02em; -webkit-tap-highlight-color: transparent; }
 nav.tabs button img { width: 26px; height: 26px; object-fit: contain; opacity: .45; }
 nav.tabs button[aria-current="page"] { color: var(--gold); font-weight: 700; }
@@ -57,7 +57,6 @@ dialog summary { cursor: pointer; font-size: 14px; color: var(--gold); }
   <div class="top"></div>
   <div class="views" id="views"></div>
   <nav class="tabs" aria-label="ページの切り替え">
-    <button type="button" data-v="road"><img src="road/art/ui/pin.png" alt="">道</button>
     <button type="button" data-v="score"><img src="road/art/ui/score.png" alt="">楽譜</button>
     <button type="button" data-v="finger"><img src="finger/art/lyre.png" alt="">運指</button>
     <button type="button" data-v="metro"><img src="road/art/ui/hourglass.png" alt="">メトロノーム</button>
@@ -68,10 +67,9 @@ dialog summary { cursor: pointer; font-size: 14px; color: var(--gold); }
 
 <dialog id="welcome" aria-labelledby="welcome-h">
   <h2 id="welcome-h">ようこそ</h2>
-  <p>チェロの練習を続けるためのアプリです。下の5つのタブで切り替えます。</p>
+  <p>チェロの練習を続けるためのアプリです。下の4つのタブで切り替えます。</p>
   <ol>
-    <li><b>道</b>：目標の曲までの道のりと、毎日の練習・レッスンの記録</li>
-    <li><b>楽譜</b>：音の鳴る楽譜。書き込みもできます</li>
+    <li><b>楽譜</b>：音の鳴る楽譜。弾いている曲にはしおりを挟めます</li>
     <li><b>運指・メトロノーム・調弦</b>：練習の道具</li>
   </ol>
   <div class="safe">記録は<b>このスマホの中だけ</b>に保存され、どこにも送られません。機種変更や消えたときに備えて、ときどき ⚙ の「書き出す」で控えを取ってください。</div>
@@ -101,6 +99,7 @@ dialog summary { cursor: pointer; font-size: 14px; color: var(--gold); }
     <input type="file" id="bk-file" accept="application/json,.json" hidden>
   </div>
   <p class="st" id="bk-st"></p>
+  <div class="row"><button type="button" id="old-road">前の「道」の記録を見る</button></div>
   <details>
   <summary>スプレッドシートにも写す（くわしい人向け）</summary>
   <p>練習やレッスンの記録はこのスマホに保存されます。下に送り先（Google スプレッドシートの受け口）を入れると、同じ記録がスプレッドシートにも写り、Claude が読めるようになります。</p>
@@ -114,13 +113,12 @@ dialog summary { cursor: pointer; font-size: 14px; color: var(--gold); }
   <h2 style="margin-top:16px">表示</h2>
   <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="simple-on" style="width:20px;height:20px">シンプル表示（お試し中）</label>
   <p>今日の練習を1つにまとめ、読み物は本棚へ、使う回数の少ないボタンは隠します。切ると元の全部入りの表示に戻ります。</p>
-  <label class="row" style="gap:10px;align-items:center"><input type="checkbox" id="lab-on" style="width:20px;height:20px">見本を試す（運指・楽譜の新しい形）</label>
   <p>運指はポジションのタブをなくして指板の画面に、楽譜は ▶ と速さ以外を「…」にしまいます。見比べたら切って戻せます。</p>
   <h2 style="margin-top:16px">アプリの入れ方</h2>
   <p>ホーム画面に置く手順を、動く見本で見せるページです。人に教えるときは、このページの住所や QR コードを渡します。</p>
   <div class="row"><a class="btn-link" href="install/">入れ方のページを開く</a></div>
   <div class="row"><button type="button" id="close">閉じる</button></div>
-  <p>アプリの版：7177c73a2d17</p>
+  <p>アプリの版：b5527148ed84</p>
 </dialog>
 
 <script src="shim.js"></script>
@@ -128,7 +126,7 @@ dialog summary { cursor: pointer; font-size: 14px; color: var(--gold); }
 const VIEWS = { road: "road/index.html", score: "score/index.html", finger: "finger/index.html", metro: "metro/index.html", tuner: "tuner/index.html", form: "form/index.html" };
 const frames = {}, box = document.getElementById("views");
 function show(route) {
-  const [v, anchor] = (route || "road").split(":"), name = VIEWS[v] ? v : "road";
+  const [v, anchor] = (route || "score").split(":"), name = VIEWS[v] ? v : "score";
   if (!frames[name]) { const f = document.createElement("iframe"); f.title = name; f.allow = "microphone; camera; autoplay"; f.src = VIEWS[name] + (anchor ? "#" + anchor : ""); box.append(f); frames[name] = f; }
   else if (anchor) frames[name].contentWindow.location.hash = anchor;
   Object.entries(frames).forEach(([k, f]) => { f.hidden = k !== name; });
@@ -139,15 +137,17 @@ function go(route) { if (location.hash.slice(1) !== route) history.replaceState(
 document.querySelectorAll("nav.tabs button[data-v]").forEach(b => b.addEventListener("click", () => go(b.dataset.v)));
 addEventListener("message", e => { if (e.origin === location.origin && e.data && typeof e.data.celloGo === "string") go(e.data.celloGo); });
 addEventListener("hashchange", () => show(location.hash.slice(1)));
-let start = location.hash.slice(1); if (!start) { try { start = localStorage.getItem("cello-app:view") || "road"; } catch { start = "road"; } }
+let start = location.hash.slice(1); if (!start) { try { start = localStorage.getItem("cello-app:view") || "score"; } catch { start = "score"; } }
+// 「道」はタブから外した（2026-12-25 本人の指示）。前に開いていたのが道でも楽譜から始める。記録は消していないので ⚙ から見られる
+if (start === "road") start = "score";
+document.getElementById("old-road").addEventListener("click", () => { document.getElementById("settings").close(); show("road"); });
 show(start);
 
 // 記録の送り先
 // シンプル表示（2026-11-10 本人指示。2週間試す）。各ページは開くときに読むので、切り替えたら開き直す
 (() => { const c = document.getElementById("simple-on"); let on = true; try { on = localStorage.getItem("cello:simple") !== "0"; } catch {} c.checked = on;
   c.addEventListener("change", () => { try { localStorage.setItem("cello:simple", c.checked ? "1" : "0"); } catch {} location.reload(); });
-  const l = document.getElementById("lab-on"); try { l.checked = localStorage.getItem("cello:lab") === "1"; } catch {}
-  l.addEventListener("change", () => { try { localStorage.setItem("cello:lab", l.checked ? "1" : "0"); } catch {} location.reload(); }); })();
+})();
 const dlg = document.getElementById("settings"), urlIn = document.getElementById("sync-url"), st = document.getElementById("sync-st");
 function status() {
   const last = celloSync.last(), n = celloSync.pending();
