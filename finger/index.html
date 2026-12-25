@@ -108,6 +108,12 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
 .dot.f { width: 38px; height: 38px; font-size: 21px; }
 .dot.o { width: 32px; height: 32px; font-size: 16px; }
 .dot.e { width: 40px; height: 40px; opacity: .85; }
+/* 全体の音名: ♯♭のない音は輪の中、♯♭の音は小さく。ポジションを選ぶと、その外の音は沈める */
+.dot.nm { width: 34px; height: 34px; font-size: 17px; background-color: #0d1424; }
+.dot.nm.acc { font-size: 13px; color: var(--gold); background: #0d1424; width: 28px; height: 28px; }
+.dot.nm.off { filter: brightness(.42); }
+/* 縦長の指板のどこを押しても見えるよう、押した音の説明は画面の下に留める */
+#info { position: sticky; bottom: 8px; z-index: 4; min-height: 0; padding: 10px 18px 12px; }
 .dot.sel { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 14px rgba(224, 194, 114, .55); }
 .dot.ring.small { width: 16px; height: 16px; opacity: .4; }
 .dot.x { width: 34px; height: 34px; font-size: 17px; }
@@ -151,21 +157,13 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
 .hint { margin: 0; text-align: center; font-family: var(--f-fine); font-size: 12px; color: var(--muted); }
 .hint.credit { font-size: 11px; opacity: .6; }
 
-/* ポジション */
+/* 手の形 */
 .hand { padding: 18px; display: grid; gap: 12px; }
 .hand h2 { margin: 0; text-align: center; font-family: var(--f-display); font-size: 16px; letter-spacing: .06em; }
 .fingers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .fingers div { display: grid; justify-items: center; gap: 6px; font-family: var(--f-fine); font-size: 12px; color: var(--ink-2); }
 .fingers .dot { width: 42px; height: 42px; font-size: 23px; }
 .hand p { margin: 0; font-family: var(--f-fine); font-size: 13.5px; line-height: 1.75; color: var(--ink-2); }
-.plist { display: grid; gap: 12px; }
-.pcard { display: grid; grid-template-columns: 52px minmax(0, 1fr) 14px; gap: 14px; align-items: start; padding: 14px 16px; border: 1px solid var(--line); background: var(--panel); text-decoration: none; color: var(--ink); }
-.pcard:hover { border-color: var(--gold-dim); }
-.pcard .dot { width: 52px; height: 52px; font-size: 23px; font-family: var(--f-latin), var(--f-display); }
-.pcard b { display: block; font-family: var(--f-display); font-size: 17px; letter-spacing: .04em; }
-.pcard .ff { display: block; font-size: 12.5px; font-weight: 700; color: var(--gold); }
-.pcard p { margin: 2px 0 0; font-family: var(--f-fine); font-size: 13.5px; line-height: 1.75; color: var(--ink-2); }
-.pcard .go { font-family: var(--f-latin); font-size: 26px; line-height: 1; color: var(--gold-soft); margin-top: 12px; }
 
 /* 下のタブ */
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--bar); border-top: 1px solid var(--frame); padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -202,9 +200,18 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
         <button type="button" class="round" id="snd" aria-pressed="true" aria-label="タップで音を鳴らす（オン）"><img src="art/speaker.png" alt=""></button>
       </div>
     </div>
-    <div class="chips" id="pos-chips" role="group" aria-label="ポジション"></div>
+    <div class="chips" id="pos-chips" role="group" aria-label="指番号を重ねるポジション" style="--n: 8"></div>
     <div class="ornate board"><div class="fb" id="fb"></div></div>
     <div class="ornate info" id="info" aria-live="polite"></div>
+    <div class="ornate board hand">
+      <h2>手の形（どのポジションでも同じ）</h2>
+      <div class="fingers">
+        <div><span class="dot medal">1</span>人差し指</div>
+        <div><span class="dot medal">2</span>中指</div>
+        <div><span class="dot medal">3</span>薬指</div>
+        <div><span class="dot medal">4</span>小指</div>
+      </div>
+    </div>
   </section>
 
   <!-- 練習 -->
@@ -227,24 +234,6 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
     <p class="hint credit">音：FluidR3 GM（Frank Wen、CC BY 3.0）</p>
   </section>
 
-  <!-- ポジション -->
-  <section class="view" id="v-positions" aria-labelledby="h-positions" hidden>
-    <div class="head center">
-      <div class="eyebrow">Positions</div>
-      <h1 id="h-positions">ポジション</h1>
-      <img class="divider" src="art/divider.png" alt="">
-    </div>
-    <div class="ornate board hand">
-      <h2>手の形（第1ポジション）</h2>
-      <div class="fingers">
-        <div><span class="dot medal">1</span>人差し指</div>
-        <div><span class="dot medal">2</span>中指</div>
-        <div><span class="dot medal">3</span>薬指</div>
-        <div><span class="dot medal">4</span>小指</div>
-      </div>
-    </div>
-    <div class="plist" id="plist"></div>
-  </section>
   <section class="view" id="v-form" hidden></section>
 </main>
 
@@ -252,7 +241,6 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
   <div class="wrap">
     <a href="#board" data-v="board"><img src="art/lyre.png" alt="">指板</a>
     <a href="#practice" data-v="practice"><img src="art/note.png" alt="">練習</a>
-    <a href="#positions" data-v="positions"><img src="art/book.png" alt="">ポジション</a>
     <a href="#form" data-v="form" class="rec" id="go-form" hidden><svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" fill="none" stroke="#e0c272" stroke-width="1.3"><path d="M4.5 10.5h4l2-3h7l2 3h4v12h-19z"/><circle cx="14" cy="16" r="4.2"/><circle cx="14" cy="16" r="1.5"/></svg>弾いて撮る</a>
   </div>
 </nav>
@@ -268,7 +256,11 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
     { n: 'D', base: 2, w: 2, fromA3: -7 },
     { n: 'A', base: 9, w: 2, fromA3: 0 }
   ];
-  const ROMANS = { 2: 'Ⅰ', 3: 'Ⅱ', 4: 'Ⅲ', 5: 'Ⅳ' };
+  // 各ポジションの1の指の場所（開放弦から何半音上か）。楽譜の「4ポジ」などの印と同じ数え方（private/ensemble/finger2.py）
+  const FIRST = { 1: 2, 2: 3, 3: 5, 4: 7, 5: 9, 6: 10, 7: 12 };
+  const ROMANS = { 2: 'Ⅰ', 3: 'Ⅱ', 5: 'Ⅲ', 7: 'Ⅳ', 9: 'Ⅴ', 10: 'Ⅵ', 12: 'Ⅶ' };
+  const ROWS = 17;   // 録音のあるいちばん上（A線のレ）まで
+  const SOL = ['ド','ド♯','レ','ミ♭','ミ','ファ','ファ♯','ソ','ラ♭','ラ','シ♭','シ'];
   const TIPS = {
     0: '開放弦。指を置かずに弾きます。左手の形を整える基準にもなります。',
     1: '人差し指。手の形の基準になる指です。肘を少し張り、指は弦に対して丸く置きます。',
@@ -300,71 +292,15 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
     '拡張': '1の指は置いたまま。2の指を全音（指1本分）離し、4の指を半音先まで伸ばす。1が動いたら手ごとずれています。',
     '低い1': '1の指だけ半音うしろへ伸ばす。2・3・4の指はいつもの場所に残します。'
   };
-  const POSITIONS = [
-    ['1','第1ポジション','A弦の1の指 = B（シ）','最初に習う基本の位置。開放弦と組み合わせて、ハ長調・ト長調・ニ長調の1オクターブが弾けます。', 1],
-    ['2','第2ポジション','A弦の1の指 = C / C♯','第1から半音〜全音上がった位置。1の指の音が変わるだけで、指の間隔はそのままです。', 2],
-    ['3','第3ポジション','A弦の1の指 = D（レ）','親指がネックの付け根に近づきます。ハ長調で高いドまで届く、よく使う位置。', 3],
-    ['4','第4ポジション','A弦の1の指 = E（ミ）','親指がネックの付け根に当たります。目印にしやすく、オクターブ上の音域の入口です。', 4],
-    ['親','親指ポジション','親指を弦の上に置く','高音域で親指を指板に乗せて弾く奏法。中級以降で学ぶ位置で、まずは第4までを安定させましょう。', 0]
-  ];
-
   const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem('cello-fg:' + k)); return v ?? d; } catch (e) { return d; } };
   const save = (k, v) => { try { localStorage.setItem('cello-fg:' + k, JSON.stringify(v)); } catch (e) { /* 保存できない環境でも動かす */ } };
-  const S = { pos: load('pos', 1), sel: null, key: load('key', 'C'), step: 0, sound: load('sound', true), a4: load('a4', 440) };
+  const S = { pos: load('view', 0), sel: null, key: load('key', 'C'), step: 0, sound: load('sound', true), a4: load('a4', 440) };
   if (!SCALES[S.key]) S.key = 'C';
   const $ = (id) => document.getElementById(id);
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
   let ctx = null;
-  // ── 音（チェロらしい弓の音を WebAudio で） ──
-  // 弓でこする弦の振動はのこぎり波に近い。そこに少しずらしたもう1本を重ね、
-  // チェロの胴の響き（低い共鳴）と弓の擦れる音を足し、高い倍音はやわらかく抑える。
-  // 前の音は高い倍音を強く削っていたため、管楽器のように聞こえていた
-  const BODY = [[105, 5, 1.4], [220, 6, 2.2], [480, 3, 2.5], [1150, 2.5, 3]];   // [周波数Hz, 強さdB, 鋭さQ]
-  let noiseBuf = null;
-  function playSynth(si, s) {
-    if (!S.sound) return;
-    try {
-      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === 'suspended') ctx.resume();
-      const f = (S.a4 / 2) * Math.pow(2, (STRINGS[si].fromA3 + s) / 12);
-      const t = ctx.currentTime, dur = 1.6, end = t + dur;
-      // 音量：弓が弦をとらえる瞬間に少し強く、そのあと落ち着いて伸び、最後にすっと離す
-      const out = ctx.createGain();
-      out.gain.setValueAtTime(0.0001, t);
-      out.gain.linearRampToValueAtTime(0.24, t + 0.05);
-      out.gain.linearRampToValueAtTime(0.18, t + 0.22);
-      out.gain.setValueAtTime(0.18, end - 0.4);
-      out.gain.exponentialRampToValueAtTime(0.0001, end);
-      // ビブラートは少し遅れてかかる（弾き始めはまっすぐ）
-      const vib = ctx.createOscillator(); vib.frequency.value = 5.4;
-      const vg = ctx.createGain(); vg.gain.setValueAtTime(0, t); vg.gain.setValueAtTime(0, t + 0.35); vg.gain.linearRampToValueAtTime(f * 0.0045, t + 0.75);
-      vib.connect(vg);
-      const mix = ctx.createGain(); mix.gain.value = 0.5;
-      const oscs = [0, 5].map(cents => {
-        const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents;
-        vg.connect(o.frequency); o.connect(mix); return o;
-      });
-      // 胴の響き
-      let node = mix;
-      BODY.forEach(([fr, gain, q]) => { const p = ctx.createBiquadFilter(); p.type = 'peaking'; p.frequency.value = fr; p.gain.value = gain; p.Q.value = q; node.connect(p); node = p; });
-      const shelf = ctx.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 2600; shelf.gain.value = -9;
-      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 6000; lp.Q.value = 0.5;
-      node.connect(shelf).connect(lp).connect(out);
-      // 弓の擦れる音（ごく小さく）
-      if (!noiseBuf) { noiseBuf = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 2), ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-      const ns = ctx.createBufferSource(); ns.buffer = noiseBuf;
-      const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = Math.min(3500, f * 5); nf.Q.value = 0.9;
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.0001, t); ng.gain.linearRampToValueAtTime(0.05, t + 0.03); ng.gain.linearRampToValueAtTime(0.012, t + 0.25);
-      ng.gain.setValueAtTime(0.012, end - 0.4); ng.gain.exponentialRampToValueAtTime(0.0001, end);
-      ns.connect(nf).connect(ng).connect(out);
-      out.connect(ctx.destination);
-      oscs.forEach(o => { o.start(t); o.stop(end + 0.05); });
-      vib.start(t); vib.stop(end + 0.05); ns.start(t); ns.stop(end);
-    } catch (e) { console.error('音を鳴らせませんでした', e); }
-  }
-  // ── 本物のチェロの録音で鳴らす（読み込めないときは上の作った音で鳴らす） ──
+  // ── 本物のチェロの録音で鳴らすだけ。電子音は使わない（2026-12-25 本人「全部チェロの音にしたい」） ──
   // 録音は FluidR3 GM（CC BY 3.0）。A=440 で録られているので、A=442 のときは少しだけ速く再生して高さを合わせる
   const sampleBuf = {};
   async function sampleFor(midi) {
@@ -381,21 +317,24 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
     try {
       ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state === 'suspended') ctx.resume();
-      const midi = 57 + STRINGS[si].fromA3 + s;   // A3 = 57
+      const want = 57 + STRINGS[si].fromA3 + s;   // A3 = 57
+      const have = Object.keys(window.CELLO_SAMPLES || {}).map(Number); if (!have.length) throw new Error('チェロの録音がまだ届いていません');
+      const midi = have.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a);   // その高さの録音が無ければ、いちばん近い録音の高さを変える
       const buf = await sampleFor(midi);
-      if (!buf) { playSynth(si, s); return; }
       const t = ctx.currentTime, dur = Math.min(1.8, buf.duration);
-      const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = S.a4 / 440;
+      const src = ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = S.a4 / 440 * Math.pow(2, (want - midi) / 12);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.9, t + 0.02);
       g.gain.setValueAtTime(0.9, t + dur - 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       src.connect(g).connect(ctx.destination); src.start(t); src.stop(t + dur + 0.02);
-    } catch (e) { console.error('録音の音を鳴らせなかったので、作った音で鳴らします', e); playSynth(si, s); }
+    } catch (e) { console.error('チェロの録音を鳴らせませんでした', e); }
   }
   function ping(node) { node.classList.remove('ping'); void node.offsetWidth; node.classList.add('ping'); }
 
   // ── 指板 ──
-  const fingerAt = (s) => (s >= S.pos + 1 && s <= S.pos + 4) ? s - S.pos : 0;
+  // 指板は1枚の縦長で全部の音を出し、ポジションは選んだときだけ指番号を重ねる（2026-12-25 本人「ポジション別で分かれてる必要あるのかな。もっと縦長で全体表記に」）
+  const fingerIn = (p, s) => { const f = s - FIRST[p] + 1; return f >= 1 && f <= 4 ? f : 0; };
+  const fingerAt = (s) => S.pos ? fingerIn(S.pos, s) : 0;
   function headRow(box) {
     box.append(el('div'));
     STRINGS.forEach(st => { const d = el('div', 'sn', st.n); d.append(el('small', null, '弦')); box.append(d); });
@@ -411,7 +350,7 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
   function renderBoard() {
     const fb = $('fb'); fb.textContent = '';
     headRow(fb);
-    for (let s = 0; s <= 8; s++) {
+    for (let s = 0; s <= ROWS; s++) {
       fb.append(el('div', 'rl', s === 0 ? '開放' : (ROMANS[s] || '')));
       STRINGS.forEach((st, si) => {
         const cell = el('div', 'cell'); cell.style.setProperty('--w', st.w + 'px');
@@ -420,7 +359,9 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
         const note = NAMES[(st.base + s) % 12];
         // 第1ポジションでは、指を広げて届く「低い1」（1の指を半音下げる）と「拡張」（4の指を半音伸ばす）も、輪の点で常に見せる（2026-11-15 本人指示）
         const ext = S.pos === 1 && s === 1 ? '低い1' : S.pos === 1 && s === 6 ? '拡張' : null;
-        const b = el('button', 'dot ' + (s === 0 ? 'open' : finger ? 'medal f' : ext ? 'ring x' : 'stud e'), s === 0 ? '0' : finger ? String(finger) : ext ? (ext === '拡張' ? '4' : '1') : '');
+        const sharp = note.length > 1;
+        const b = el('button', 'dot ' + (s === 0 ? 'open' : finger ? 'medal f' : ext ? 'ring x' : 'nm' + (sharp ? ' acc' : ' ring')), s === 0 ? note : finger ? String(finger) : ext ? (ext === '拡張' ? '4' : '1') : note);
+        if (S.pos && !finger && !ext && s) b.classList.add('off');
         if (ext) b.dataset.tag = ext;
         b.type = 'button';
         b.setAttribute('aria-label', st.n + '弦 ' + note + (s === 0 ? ' 開放弦' : finger ? ' ' + finger + 'の指' : ext ? ' ' + ext : ''));
@@ -431,32 +372,27 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
     }
     bridgeNote(fb);
     const chips = $('pos-chips'); chips.textContent = '';
-    [1, 2, 3, 4].forEach(p => {
-      const c = el('button', 'chip two'); c.type = 'button';
-      c.append(el('b', null, '第' + p), el('small', null, 'ポジション'));
+    [0, 1, 2, 3, 4, 5, 6, 7].forEach(p => {
+      const c = el('button', 'chip', p ? ROMANS[FIRST[p]] : '全体'); c.type = 'button';
+      c.setAttribute('aria-label', p ? '第' + p + 'ポジションの指番号を重ねる' : '全体（音名だけ）');
       c.setAttribute('aria-pressed', String(p === S.pos));
-      c.addEventListener('click', () => { S.pos = p; save('pos', p); renderBoard(); renderInfo(); });
+      c.addEventListener('click', () => { S.pos = p; save('view', p); renderBoard(); renderInfo(); });
       chips.append(c);
     });
   }
   function corners(box) { ['tl', 'tr', 'bl', 'br'].forEach(p => { const i = el('img', 'corner ' + p); i.src = 'art/corner.png'; i.alt = ''; box.append(i); }); }
-  const LAB = document.documentElement.classList.contains('lab');
+  // その音を押さえられるポジションと指（「第1の4」など）
+  const ways = s => Object.keys(FIRST).map(p => [p, fingerIn(p, s)]).filter(x => x[1]).map(([p, f]) => '第' + p + 'は' + f + 'の指').join(' ／ ') || (s < 2 ? '1の指を下へ伸ばす（低い1）' : '親指ポジション');
   function renderInfo() {
     // 説明は出さない（2026-11-15 本人「ここもシンプルでいい」）。何も押していないときは枠ごと隠し、押した音は音名・弦・指だけ
     const box = $('info'); box.textContent = ''; corners(box); box.hidden = !S.sel;
-    // 見本（⚙「見本を試す」）：何も押していないときは、選んだポジションの説明をここに出す（ポジションのタブを1つ減らす）
-    if (!S.sel && LAB) {
-      const P = POSITIONS[S.pos - 1];
-      box.append(el('h2', null, P[1]), el('p', 'ff', P[2]), el('p', null, P[3]), el('p', null, '点をタップすると、音名と指番号が出て音が鳴ります。'));
-      return;
-    }
     if (!S.sel) return;
-    const st = STRINGS[S.sel.si], s = S.sel.s, finger = fingerAt(s), inPos = s === 0 || finger > 0;
+    const st = STRINGS[S.sel.si], s = S.sel.s, finger = fingerAt(s);
     // 第1ポジションのすぐ外の音は、指を広げれば届く（楽譜の「拡張」「低い1」）
     const ext = S.pos === 1 && s === 6 ? '拡張' : S.pos === 1 && s === 1 ? '低い1' : null;
-    const nt = el('div', 'nt'); nt.append(el('span', 'big', NAMES[(st.base + s) % 12]), el('span', 'sub', st.n + '弦 ・ 第' + S.pos + 'ポジション'));
+    const nt = el('div', 'nt'); nt.append(el('span', 'big', NAMES[(st.base + s) % 12]), el('span', 'sub', SOL[(st.base + s) % 12] + ' ・ ' + st.n + '弦' + (S.pos ? ' ・ 第' + S.pos + 'ポジション' : '')));
     box.append(nt,
-      el('div', 'fg', s === 0 ? '開放弦（0）' : finger ? finger + 'の指' : ext === '拡張' ? '4の指（拡張）' : ext ? '1の指（低い1）' : 'このポジションでは押さえません'),
+      el('div', 'fg', s === 0 ? '開放弦（0）' : finger ? finger + 'の指' : ext === '拡張' ? '4の指（拡張）' : ext ? '1の指（低い1）' : ways(s)),
     );
     if (ext) {
       const b = el('button', 'go-ext', ext + 'の練習へ'); b.type = 'button';
@@ -519,16 +455,6 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
   $('next').addEventListener('click', () => go(1));
   $('prev').addEventListener('click', () => go(-1));
 
-  // ── ポジション一覧（押すと指板のそのポジションへ） ──
-  POSITIONS.forEach(([num, name, ff, desc, p]) => {
-    const a = el('a', 'pcard'); a.href = '#board';
-    const t = el('div'); t.append(el('b', null, name), el('span', 'ff', ff), el('p', null, desc));
-    a.append(el('span', 'dot medal', num), t, el('span', 'go', '›'));
-    a.querySelector('.go').setAttribute('aria-hidden', 'true');
-    if (p) a.addEventListener('click', () => { S.pos = p; S.sel = null; save('pos', p); renderBoard(); renderInfo(); });
-    $('plist').append(a);
-  });
-
   // ── 音のオン・オフと、ラの高さ ──
   function renderSound() {
     const b = $('snd'); b.classList.toggle('off', !S.sound);
@@ -539,18 +465,12 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
   $('snd').addEventListener('click', () => { S.sound = !S.sound; save('sound', S.sound); renderSound(); if (S.sound && S.sel) play(S.sel.si, S.sel.s); });
   $('pitch').addEventListener('click', () => { S.a4 = S.a4 === 440 ? 442 : 440; save('a4', S.a4); renderSound(); if (S.sel) play(S.sel.si, S.sel.s); });
 
-  // 見本：手の形は指板の画面の下へ。ポジションのタブは隠す（指板・練習の2つ）
-  if (LAB) {
-    const hand = document.querySelector('#v-positions .board.hand'); hand.querySelector('h2').textContent = '手の形（どのポジションでも同じ）'; $('v-board').append(hand);
-    document.querySelector('.tabs a[data-v="positions"]').hidden = true;
-    if (location.hash === '#positions') location.hash = '#board';
-  }
-  // ── 画面の切り替え（#board / #practice / #positions） ──
-  const VIEWS = ['board', 'practice', 'positions', 'form'];
+  // ── 画面の切り替え（#board / #practice） ──
+  const VIEWS = ['board', 'practice', 'form'];
   function route() {
     const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'board';
     VIEWS.forEach(n => { $('v-' + n).hidden = n !== v; });
-    // 弾いて撮る：運指の中の4つ目の画面として開く（上のタブは残るので、いつでも戻れる）
+    // 弾いて撮る：運指の中の3つ目の画面として開く（上のタブは残るので、いつでも戻れる）
     if (v === 'form' && !$('v-form').firstChild) { const f = document.createElement('iframe'); f.src = '../form/index.html'; f.title = '弾いて撮る'; f.allow = 'camera; microphone; autoplay'; $('v-form').append(f); }
     document.querySelectorAll('.tabs a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     window.scrollTo(0, 0);
@@ -574,6 +494,7 @@ h1 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 27px
   .dot.f { width: 50px !important; height: 50px !important; font-size: 27px !important; }
   .dot.e { width: 52px !important; height: 52px !important; }
   .dot.open { font-size: 22px; }
+  .dot.nm { width: 44px; height: 44px; font-size: 21px; } .dot.nm.acc { width: 36px; height: 36px; font-size: 16px; }
   .now .dot { width: 76px; height: 76px; font-size: 38px; }
   .now .big, .info .big { font-size: 56px; }
   .fingers .dot { width: 56px; height: 56px; font-size: 30px; }
