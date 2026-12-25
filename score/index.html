@@ -73,15 +73,9 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 21px; letter-sp
 .toc .shelf.flat a.book .lv { position: absolute; left: -2px; top: -21px; line-height: 18px; font-family: var(--f-latin); font-weight: 700; font-size: 14px; color: var(--gold); text-shadow: 0 1px 2px #000; letter-spacing: .04em; }
 .toc .shelf.flat a.book .lock { top: auto; bottom: 6%; font-size: 10px; }
 .toc .shelf.flat a.book.on { transform: translateY(-8px); }
-.toc .shelf.flat a.book.made { background: var(--img) center / 100% 100% no-repeat, linear-gradient(170deg, var(--c1), var(--c2)); background-blend-mode: multiply; }
-.toc .shelf.flat a.book .foil { position: absolute; inset: 2.4% 3% 2.4% 4.5%; background: var(--foil); opacity: .92; -webkit-mask: var(--pt) center / 100% 100% no-repeat; mask: var(--pt) center / 100% 100% no-repeat; }
-.toc .shelf.flat a.book .foil.ptn { inset: 0 0 0 4%; opacity: .3; }   /* 柄は表紙に馴染む薄さ */
-.toc .shelf.flat a.book .foil:not(.ptn) { opacity: .7; }
-.toc .shelf.flat a.book .foil.flip { transform: scaleX(-1); }
-.toc .shelf.flat a.book .rim { position: absolute; inset: 2.6% 3.4% 2.6% 5.4%; border: 1px solid var(--rim); opacity: .85; }
-.toc .shelf.flat a.book .rim.r2 { outline: 1px solid var(--rim); outline-offset: -4px; }
-/* 組み合わせの表紙の題名: 黒い札は白い本に重いので、表紙と同じ色の札に、箔と同じ色の字と細い線（白地に黒字・濃い緑に金字など） */
-.toc .shelf.flat a.book:is(.made, .pale) .t { color: var(--ink); background: var(--plate); border-color: var(--rim); box-shadow: inset 0 0 0 2px var(--c1), inset 0 0 0 3px var(--rim); text-shadow: none; }
+.toc .shelf.flat a.book.made { background: radial-gradient(ellipse at 50% 45%, #fff 45%, #8d8d8d 100%), var(--img) center / 100% 100% no-repeat, linear-gradient(170deg, var(--c1), var(--c2)); background-blend-mode: multiply; }
+.toc .shelf.flat a.book .foil.foil.in { inset: 2.6% 3% 2.6% 4.5%; }   /* 端まで描いてある枠は、少し内側に */
+.toc .shelf.flat a.book .foil { position: absolute; inset: 0 0 0 1.5%; background: linear-gradient(135deg, #dcbf7c, #a58242 45%, #d9be80 70%, #997538); opacity: .82; -webkit-mask: var(--pt) center / 100% 100% no-repeat; mask: var(--pt) center / 100% 100% no-repeat; }
 /* しおり: 押せる範囲は本の右上（指で押せる 40px 以上）。挟む前は布の頭だけが本の上にのぞき、挟むと下まで下りる。幅は題名の字にかからない太さ */
 .toc .shelf.flat a.book .ribbon { position: absolute; right: -7px; top: -14px; width: max(40px, 30%); height: max(48px, 42%); cursor: pointer; z-index: 2; }
 .toc .shelf.flat a.book .ribbon i { position: absolute; right: 10px; top: 5px; width: 12px; aspect-ratio: 96 / 500; background: var(--rb) top / 100% auto no-repeat, var(--rc); background-blend-mode: multiply; -webkit-mask: var(--rb) top / 100% auto no-repeat; mask: var(--rb) top / 100% auto no-repeat; opacity: .6; clip-path: inset(0 0 calc(100% - 9px) 0); transition: clip-path .35s ease-out; }
@@ -3107,82 +3101,37 @@ function jaLines(t) {
   const len = L => Math.max(...L.map(x => [...x].length));
   return three && len(three) < len(two) - 1 ? three : two;
 }
-// 表紙の種類（2026-12-25 本人「緑とグレーのグラデーションをいっぱい」「模様も複数出してランダムで」「紫はなくす・茶色はこのまま」）。
-// COVERS＝1枚ずつ Gemini が描いた表紙（art/cover-N.jpg、7＝紫は使わない）。rib は、しおりの布の色（表紙と同じ色みで、少し明るいか濃い差し色）
-const COVERS = [[1, "#d8a274"], [2, "#a9bfe6"], [3, "#a3d3cb"], [4, "#a9bfe6"], [5, "#b7cdf0"], [6, "#5f83bd"], [8, "#b5d6a2"], [9, "#d3d6da"], [10, "#e2d3ae"], [11, "#77828f"], [12, "#c59f62"],
-  [13, "#9fd0d2"], [14, "#aebff2"], [15, "#d5e4f2"], [16, "#5a86b4"], [17, "#c4d3a0"], [18, "#a6dcb8"], [19, "#e6dc9c"], [20, "#6d9a72"]].map(([id, rib]) => ({ id, rib }));
-// 組み合わせの表紙＝無地の革（art/leather-1〜4.jpg）に色を掛け、線画（art/foil-N.png、Gemini 製）を箔の色で重ねる。線画は曲の題名の雰囲気で選び、左右の向き・枠・箔も曲ごとに変える
-// （本人「植物・星空・雪・雲の線データを、曲のニュアンスに合わせて配置」「白・金・黒・シルバーの組み合わせで被らないように」）
-const TONES = [["g1", "#24543f", "#12302a", 0, "#a6dcb8"], ["g2", "#34744f", "#1a4631", 0, "#bfe0a8"], ["g3", "#559069", "#2c5f45", 0, "#d3ecc4"], ["g4", "#7a9a62", "#48653e", 0, "#e0e6a6"],
-  ["g5", "#939f60", "#5f6b40", 0, "#ece6b0"], ["g6", "#a9c5a7", "#79a081", 1, "#4f7f5c"], ["g7", "#cfe0c8", "#a3bfa3", 1, "#6d9a72"], ["g8", "#33706c", "#183f3d", 0, "#a3d3cb"],
-  ["n0", "#2b2c2f", "#121315", 0, "#c9ccd1"], ["n1", "#474b51", "#222529", 0, "#d3d6da"], ["n2", "#656b73", "#363b42", 0, "#e2d3ae"], ["n3", "#868c94", "#525861", 0, "#dfe4ea"], ["n4", "#abb1b7", "#787e86", 1, "#56616d"],
-  ["n5", "#cdd1d4", "#a0a6ac", 1, "#6f7b88"], ["n6", "#f1f1ee", "#cfd1d0", 1, "#8a949e"], ["n7", "#fbf5e8", "#ddd4c1", 1, "#c59f62"], ["b1", "#2a416b", "#141f3a", 0, "#a9bfe6"], ["b2", "#5c7fa3", "#33506f", 0, "#cfe0f2"], ["b3", "#c4d8e6", "#96b2c6", 1, "#5a86b4"]]
-  .map(([id, a, b, light, rib]) => ({ id, c: [a, b], light, rib }));
-// 箔: g＝線画の色、rim＝枠の線、ink＝題名の字。濃い本は金・銀・白、淡い本は黒・焦げ茶・鉛色
-// 題名の字は、真っ白・真っ黒をやめてグレーに（2026-12-25 本人「白が気持ち悪いから、文字をグレーに」）。白っぽい本は焦げ茶の箔でも字はグレー
-const FOIL = { gold: { g: "linear-gradient(135deg,#efd592,#b9924b 45%,#f2dc9c 70%,#ad8842)", rim: "#c9a35a", ink: "#f4e2ae" }, silver: { g: "linear-gradient(135deg,#eef2f5,#a9b1bb 50%,#f4f6f8)", rim: "#c3cad2", ink: "#c3c8ce" }, white: { g: "#f6f4ee", rim: "#eceae3", ink: "#c3c8ce" },
-  black: { g: "#1d1f22", rim: "#26282c", ink: "#565d65" }, bronze: { g: "linear-gradient(135deg,#9a7434,#72531f 50%,#a37d3b)", rim: "#86662c", ink: "#5a3f13" }, lead: { g: "linear-gradient(135deg,#6f7780,#454c55 50%,#7b838c)", rim: "#59616a", ink: "#565d65" } };
-const FOILS = [["gold", "silver", "white", "gold"], ["black", "black", "bronze", "lead"]];
-   // 1〜8 枠つき（組紐・蔦・アカンサス・麦と野花・月と太陽・桜・菱格子・燕と雲）。9〜 は枠なしで、枠線は CSS で0〜2本: 野の草・つるバラ・シダ・藤／星空・三日月・雪・雪の松／雲・波・綿毛・秋の葉／ラベンダー・白樺・雨の池・山とオーロラ／葉脈・木の節・芽吹き・波紋
-// 表紙は絵にせず、細かいくり返しの柄を薄く入れる（2026-12-25 本人「山とか葉っぱとかタンポポとかはなし。柄っぽい方がいい。馴染んでいて、インパクトに引っ張られないもの」）。
-// 絵の線画（foil-2・4〜6・8〜28）と、葉・花・星座・貝などの絵の表紙は使わない。柄は題名とゆるく関連させる（星→小さな星、海→青海波、雪→小さな結晶）
-const PTN = (() => {
-  const L = (d, w = 1.6) => `<path d='${d}' fill='none' stroke='#000' stroke-width='${w}' stroke-linecap='round'/>`, dot = (x, y, r) => `<circle cx='${x}' cy='${y}' r='${r}'/>`;
-  const star = (x, y, r) => `<path d='M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z'/>`;
-  const flake = (x, y, r) => [0, 60, 120].map(a => `<g transform='rotate(${a} ${x} ${y})'>${L(`M${x} ${y - r}V${y + r}M${x - r * .3} ${y - r * .85}L${x} ${y - r * .55}L${x + r * .3} ${y - r * .85}M${x - r * .3} ${y + r * .85}L${x} ${y + r * .55}L${x + r * .3} ${y + r * .85}`, 1.5)}</g>`).join("");
-  const y15 = r => Math.sqrt(Math.max(0, r * r - 225)), side = (x, r) => r > 15 ? L(x ? `M${x - r} 15A${r} ${r} 0 0 1 ${x - y15(r)} 0` : `M${r} 15A${r} ${r} 0 0 0 ${y15(r)} 0`) : L(x ? `M${x - r} 15A${r} ${r} 0 0 1 ${x} ${15 - r}` : `M${r} 15A${r} ${r} 0 0 0 0 ${15 - r}`);   // 青海波の、となりの列の輪
-  const arcs = (x, y) => [30, 21, 12].map(r => L(`M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}`)).join("");
-  const T = { stars: [56, 56, star(14, 14, 9) + star(42, 42, 6) + dot(42, 14, 1.3) + dot(14, 42, 1.3)], snow: [68, 68, flake(17, 17, 12) + flake(51, 51, 9) + dot(51, 17, 1.6) + dot(17, 51, 1.6)],
-    seigaiha: [60, 30, arcs(30, 30) + `<g>${[30, 21, 12].map(r => side(0, r) + side(60, r)).join("")}</g>`],
-    wave: [60, 22, L("M0 11Q15 1 30 11T60 11")], tatewaku: [44, 80, L("M8 0Q20 20 8 40T8 80M36 0Q24 20 36 40T36 80")], lozenge: [36, 52, L("M0 26L18 0L36 26L18 52Z", 1.4) + dot(18, 26, 1.8)],
-    hex: [48, 83.14, L("M24 0V13.86L48 27.71V55.43L24 69.28V83.14M24 13.86L0 27.71V55.43L24 69.28", 1.4)], shippo: [48, 48, L("M24 0A24 24 0 0 1 24 48A24 24 0 0 1 24 0M0 0A24 24 0 0 0 24 24A24 24 0 0 0 48 0M0 48A24 24 0 0 1 24 24A24 24 0 0 1 48 48", 1.4)],
-    strings: [52, 40, L("M8 0V40", 2.2) + L("M16 0V40", 1.7) + L("M24 0V40", 1.2) + L("M32 0V40", .8)], chevron: [44, 24, L("M0 18L22 4L44 18")], dots: [32, 32, dot(8, 8, 2.1) + dot(24, 24, 2.1)],
-    herring: [48, 48, L("M0 0L24 24M0 16L24 40M0 32L24 56M0 -16L24 8M24 24L48 0M24 40L48 16M24 56L48 32M24 8L48 -16", 1.4)] };
-  return Object.fromEntries(Object.entries(T).map(([k, [w, h, body]]) => [k, `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400' width='300' height='400' preserveAspectRatio='none'><defs><pattern id='p' width='${w}' height='${h}' patternUnits='userSpaceOnUse'>${body}</pattern></defs><rect width='300' height='400' fill='url(#p)'/></svg>`)}")`]));
-})();
-// 上から順に最初に当たった行を使う: [題名, 柄（数字は枠の線画）, 色, 1冊ずつ描いた表紙]
-const NEUTRAL = [1, "lozenge", "strings", 3, "herring", "hex", 7, "dots", "shippo"], PLAIN = [1, 2, 4, 9, 14];
-const NIGHT = ["b1", "n0", "n1", "b2", "n2"], SNOW = ["n6", "n5", "b3", "b2", "b1", "n3", "n1"], WATER = ["b2", "b3", "b1", "g8", "n5"], SKY = ["b3", "b2", "n5", "n6", "g7"], GREEN = ["g1", "g2", "g3", "g4", "g6", "g8"], AUTUMN = ["n2", "g5", "n7", "n4", "g4"], SOFT = ["n7", "g7", "n6", "g3", "g6", "n4"];
-const MOODS = [[/星|きらめき|キラキラ/, ["stars"], NIGHT],
-  [/菩提樹/, ["hex"], GREEN], [/時計/, ["strings"], ["n2", "n1", "g5"]],
-  [/雪|冬|クリスマス|もみの木|ひいらぎ|きよし|ひつじ|ジングル|もろびと|御子|天には栄え|スケーター|くるみ割り|レット・イット・ゴー|北の国/, ["snow", "stars", "dots"], SNOW, [16]],
-  [/月|夜|ノクターン|ナハト|ムーン|トロイメライ|夢|子守歌|ララルー/, ["stars", "dots", "tatewaku"], NIGHT],
-  [/枯葉|木枯らし|秋|赤とんぼ/, ["chevron", "herring"], AUTUMN],
-  [/海|波|舟|浜|水辺|モルダウ|白鳥|河|川|ドナウ|ルチア|ソレント|ます|橋|ポニョ|スワニー|boat|タイタニック|ハート・ウィル|カエル|蘇州/, ["seigaiha", "wave"], WATER],
-  [/空|雲|風|鳥|飛|翼|虹|嵐|朝|太陽|ナウシカ|君をのせて|Flying|エトピリカ|旅立ち|上を向いて|晴れ/, ["tatewaku", "wave"], SKY],
-  [/春|花|ばら|バラ(?!ー)|エーデルワイス|アマポーラ|ハナミズキ|ロスマリン|さくら|ちょうちょう/, ["shippo", "dots"], SOFT],
-  [/故郷|家路|農夫|牧|羊|里|タラ|狩|さんぽ/, ["herring", "chevron", "lozenge"], [...AUTUMN, "g3"]],
-  [/森|木|緑|トトロ|もののけ|アシタカ|グリーン|Arrietty|いのち/, ["hex", "lozenge"], GREEN]];
-const PALE = { 12: "--ink:#565d65;--rim:#a98443;--c1:#ece4d2;--plate:#e6e1d6;", 16: "--ink:#1f3a55;--rim:#4f7fae;--c1:#dbe9ee;--plate:#eef5f7;" };   // 1冊ずつ描いた表紙のうち淡いもの（象牙・氷）は、黒い札をやめて同じ色みの札に
-const madeOf = new Set(), looks = new Map();   // 使った組み合わせ（色＋線画）＝同じ表紙を2冊作らない／曲ごとに一度決めた表紙＝棚を切り替えても変えない
+// 表紙＝古い洋書の感じ: 暗い革・金の飾り枠・黒い札に金の字（2026-12-25 本人「前の方がかっこよかった。クラシカルな雰囲気が消えた」「可愛らしくしない」）。
+// 飾りは Gemini が描いた表紙から線だけを取り出したもの（art/deco-N.png＝cover-N.jpg の線）と、同じく Gemini の枠（art/foil-N.png）。コードで描いた細かい柄・山・花・葉の絵は使わない
+// 色は棚の段ごとに1色（同日 本人「目がチカチカするから、横並びは全部同じトーン」）。色数は4つだけで、どれも暗く、鮮やかすぎず、黒い棚に沈まない明るさ（同「色の種類が多い」「彩度を減らす」「暗すぎて消えているのもなし」）
+const ROWS = [["#3b475c", "#232c3c", "#8fa0bd"], ["#4b4e54", "#2e3035", "#b4b8be"], ["#3c4c43", "#24302a", "#9db8a2"], ["#523a2e", "#2f2019", "#c79a74"]];   // 紺・墨・深緑・焦げ茶（上の色・下の色・しおりの布）
+function paintRow(books, k) {
+  const [c1, c2, rib] = ROWS[k % ROWS.length];
+  books.forEach(b => { b.style.setProperty("--c1", c1); b.style.setProperty("--c2", c2); b.style.setProperty("--rc", rib); });
+}
+// 上から順に最初に当たった行を使う: [題名, 飾り]。d＝deco、f＝foil
+const NEUTRAL = ["d2", "f3", "d9", "d4", "d1", "d15", "d14", "d3", "d6"];
+const MOODS = [[/^オンブラ|オンブラ・マイ/, ["d9"]], [/^セレナーデ/, ["f3"]], [/スケーター/, ["d16"]],   // 本人が「かっこいい」と言った組み合わせは固定
+  [/星|きらめき|キラキラ/, ["d5", "f13"]],
+  [/雪|冬|クリスマス|もみの木|ひいらぎ|きよし|ひつじ|ジングル|もろびと|御子|天には栄え|スケーター|くるみ割り|レット・イット・ゴー|北の国/, ["d16", "f5", "d14", "d8", "f3"]],
+  [/月|夜|ノクターン|ナハト|ムーン|トロイメライ|夢|子守歌|ララルー/, ["f5", "d5", "f13", "d8"]],
+  [/海|波|舟|浜|水辺|モルダウ|白鳥|河|川|ドナウ|ルチア|ソレント|ます|橋|ポニョ|スワニー|boat|タイタニック|ハート・ウィル|カエル|蘇州/, ["d13", "d2", "d15"]],
+  [/空|雲|風|鳥|飛|翼|虹|朝|太陽|ナウシカ|君をのせて|Flying|エトピリカ|旅立ち|上を向いて|晴れ/, ["d8", "d15", "d9"]]];
+const looks = new Map();   // 曲ごとに一度決めた飾り＝棚を切り替えても変えない
 function coverOf(s, lv) {
   const a = document.createElement("a"); a.href = "#" + s.openId; a.dataset.g = s.bookOf; a.className = "book" + (s.priv ? " priv" : ""); a.title = s.title;
   let hsh = 0; for (const ch of s.id) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
-  // 隣の本と同じ表紙にならないように、曲ごとに決まった色から順にずらす
-  const kept = looks.get(s.id); let dress = kept;
-  if (!kept) {
-  const mood = MOODS.find(m => m[0].test(s.title)), mix = mood && !mood[3] || hsh % 5 > 0;   // 8割は組み合わせ、残りは1冊ずつ描いた表紙（どちらも題名に合うものだけ）
-  const was = shelf._hues || (shelf._hues = []), pats = shelf._pats || (shelf._pats = []);
-  const pool = !mix ? COVERS.filter(c => (mood ? mood[3] : PLAIN).includes(c.id)) : mood ? TONES.filter(t => mood[2].includes(t.id)) : TONES, step = pool.length % 7 ? 7 : 5;
-  // 隣（左）と真上の本に近い色・同じ線画が並ばないように、使ったばかりのものは避ける
-  let k = (hsh >>> 3) % pool.length; for (let j = 0; j < pool.length && was.includes(pool[k].id); j++) k = (k + step) % pool.length;
-  const arts = mood ? mood[1] : NEUTRAL; let q = (hsh >>> 13) % arts.length;
-  if (mix) for (let t = 0; t < pool.length; t++) {   // その色で使える線画が残っていなければ、次の色で探す（同じ表紙を2冊作らない）
-    for (let j = 0; j < arts.length && (pats.includes(arts[q]) || madeOf.has(pool[k].id + arts[q])); j++) q = (q + 1) % arts.length;
-    if (!madeOf.has(pool[k].id + arts[q])) break; k = (k + 1) % pool.length;
-  }
-  const look = pool[k]; was.push(look.id); if (was.length > 5) was.shift();
-  if (mix) {
-    const pt = arts[q]; pats.push(pt); if (pats.length > 3) pats.shift(); madeOf.add(look.id + pt);
-    const foil = FOIL[FOILS[look.light][(hsh >>> 7) % 4]], whitish = /^n[4-7]$/.test(look.id);
-    dress = { made: true, foil: "foil" + (PTN[pt] ? " ptn" : "") + ((hsh >>> 11) % 2 && pt !== 3 ? " flip" : ""), rim: PTN[pt] ? 1 + (hsh >>> 15) % 2 : 0,
-      css: `--img:url(art/leather-${1 + (hsh >>> 17) % 4}.jpg);--c1:${look.c[0]};--c2:${look.c[1]};--foil:${foil.g};--rim:${foil.rim};--ink:${look.id === "n4" ? "#3a4047" : whitish ? "#565d65" : foil.ink};--plate:${whitish ? `color-mix(in srgb, ${look.c[0]} 88%, #7d848c)` : look.light ? `color-mix(in srgb, ${look.c[0]} 82%, #fff)` : `color-mix(in srgb, ${look.c[1]} 80%, #000)`};--pt:${PTN[pt] || `url(art/foil-${pt}.png)`};` };
-  } else dress = { pale: PALE[look.id], css: `--img:url(art/cover-${look.id}.jpg);${PALE[look.id] || ""}` };
-  dress.css += `--rc:${look.rib};`; looks.set(s.id, dress);
+  // となりの本と同じ柄が続かないように、曲ごとに決まった柄から順にずらす。色は paintRow が段ごとに付ける
+  let dress = looks.get(s.id);
+  if (!dress) {
+    const mood = MOODS.find(m => m[0].test(s.title)), arts = mood ? mood[1] : NEUTRAL, pats = shelf._pats || (shelf._pats = []); let q = (hsh >>> 13) % arts.length;
+    for (let j = 0; j < arts.length && pats.includes(arts[q]); j++) q = (q + 1) % arts.length;
+    const pt = arts[q]; pats.push(pt); if (pats.length > 4) pats.shift();
+    dress = { css: `--img:url(art/leather-${1 + (hsh >>> 17) % 4}.jpg);--pt:url(art/${pt[0] === "d" ? "deco" : "foil"}-${pt.slice(1)}.png);` };
+    looks.set(s.id, dress);
   }
   a.style.cssText = dress.css + `--ll:${PLATE.l}%;--lw:${PLATE.w}%;--lt:${PLATE.t}%;--lh:${PLATE.h}%;--fs:18px`;
-  if (dress.pale) a.classList.add("pale");
-  if (dress.made) { a.classList.add("made"); for (const c of [dress.foil, dress.rim && "rim r" + dress.rim]) if (c) { const e = document.createElement("span"); e.className = c; a.append(e); } }
+  a.classList.add("made"); const fo = document.createElement("span"); fo.className = "foil" + (/deco-/.test(dress.css) ? "" : " in"); a.append(fo);
   a.setAttribute("aria-label", s.title);
   // 題名は日本語。（…）の補足と、版の名前は省く
   const tt = document.createElement("span"); tt.className = "t";
@@ -3319,6 +3268,8 @@ function packShelves() {
       if (!row || n >= per || (turn && n > 0)) { row = document.createElement("div"); row.className = "shelf flat"; row.style.setProperty("--per", per); bookcase.append(row); n = 0; }
       row.append(it); n++;
     });
+    // 段の色。「最近」の段は増えたり消えたりするので数えず、下の棚の色が動かないようにする
+    let k = 0; [...bookcase.children].forEach(r => { const bs = [...r.children]; paintRow(bs, bs[0].dataset.recent && !work ? 1 : k++); });
     fitTitles();
     return;
   }
