@@ -59,6 +59,13 @@ svg.clock { width: 100%; max-width: 460px; height: auto; display: block; touch-a
 .steps button { height: 40px; font-family: var(--f-latin); font-weight: 600; font-size: 18px; font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; color: var(--ink); background: transparent; border: 0; cursor: pointer; }
 .steps button + button { border-left: 1px solid rgba(201,165,78,.32); }
 .steps button:active, .presets button:active, .ghost:active { background: rgba(201,165,78,.12); }
+/* 速さを数字で決める欄（2026-12-25 本人「150とか200とか、自分で設定したい」） */
+.tempo { display: grid; grid-template-columns: 64px 1fr 64px; border: 1px solid var(--gold); }
+.tempo button { min-height: 60px; font: 600 30px/1 var(--f-latin); color: var(--gold); background: transparent; border: 0; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tempo button:active { background: rgba(201,165,78,.12); }
+.tempo label { display: flex; align-items: center; justify-content: center; gap: 6px; border-inline: 1px solid rgba(201,165,78,.32); color: var(--muted); font-size: 20px; cursor: text; }
+.tempo #bpmNum { width: 3.2em; border: 0; background: transparent; color: #f0d98f; font: 600 36px/1 var(--f-latin) !important; font-size: 36px !important; font-variant-numeric: lining-nums tabular-nums !important; text-align: center; padding: 6px 0; -moz-appearance: textfield; appearance: textfield; }
+.tempo input::-webkit-inner-spin-button, .tempo input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .presets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .presets button { display: grid; justify-items: center; gap: 3px; padding: 8px 2px 7px; height: auto; }
 .presets b { font-feature-settings: 'lnum' 1; font-family: var(--f-latin); font-weight: 600; font-size: 22px; line-height: 1; color: var(--gold); font-variant-numeric: lining-nums tabular-nums; }
@@ -106,7 +113,12 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
       <button type="button" class="btn" id="go">▶ 鳴らす</button>
       <button type="button" class="ghost" id="tap" aria-label="タップで速さを合わせる">タップ</button>
     </div>
-    <input type="range" id="bpm" min="30" max="220" step="1" value="72" aria-label="速さ">
+    <div class="tempo">
+      <button type="button" id="tDown" aria-label="遅く">−</button>
+      <label>♩=<input type="number" id="bpmNum" inputmode="numeric" min="30" max="300" step="1" value="72" aria-label="速さ（数字で入れる）"></label>
+      <button type="button" id="tUp" aria-label="速く">＋</button>
+    </div>
+    <input type="range" id="bpm" min="30" max="300" step="1" value="72" aria-label="速さ">
     <div class="steps">
       <button type="button" id="minus5" aria-label="5つ遅く">−5</button>
       <button type="button" id="minus" aria-label="1つ遅く">−1</button>
@@ -132,7 +144,7 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
 <script>
 const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-const PRESETS = [[50, "ロングトーン"], [60, "ゆっくり"], [72, "いつもの"], [84, "少し速く"], [100, "仕上げ"]];
+const PRESETS = [[50, "ロングトーン"], [60, "ゆっくり"], [72, "いつもの"], [84, "少し速く"], [100, "仕上げ"], [120, "速く"], [135, "もっと速く"], [150, "アレグロ"], [175, "プレスト"], [200, "とても速く"]];
 let ac = null, wake = null;
 const m = { bpm: 72, beats: 4, sub: false, on: false, next: 0, tick: 0, timer: 0, taps: [] };
 function actx() { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume(); return ac; }
@@ -240,8 +252,8 @@ const clock = (() => {
 })();
 function word(b) { return b < 56 ? "ラルゴ（とてもゆっくり）" : b < 72 ? "アダージョ（ゆっくり）" : b < 92 ? "アンダンテ（歩く速さ）" : b < 116 ? "モデラート（中くらい）" : b < 150 ? "アレグロ（速く）" : "プレスト（とても速く）"; }
 function setBpm(v) {
-  m.bpm = Math.max(30, Math.min(220, Math.round(v)));
-  $("bpm").value = m.bpm; $("word").textContent = word(m.bpm); store.set("mt-bpm", String(m.bpm));
+  m.bpm = Math.max(30, Math.min(300, Math.round(v)));
+  $("bpm").value = m.bpm; if (document.activeElement !== $("bpmNum")) $("bpmNum").value = m.bpm; $("word").textContent = word(m.bpm); store.set("mt-bpm", String(m.bpm));
   document.querySelectorAll("#presets button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.v) === m.bpm)));
 }
 function dots() { const d = $("dots"); d.innerHTML = ""; for (let i = 0; i < m.beats; i++) { const x = document.createElement("i"); if (i === 0 && m.beats > 1) x.className = "first"; d.append(x); } }
@@ -257,6 +269,18 @@ m.sub = store.get("mt-sub") === "1"; $("sub8").checked = m.sub;
 setBpm(Number(store.get("mt-bpm")) || 72); dots(); render();
 $("bpm").addEventListener("input", e => setBpm(Number(e.target.value)));
 [["minus", -1], ["plus", 1], ["minus5", -5], ["plus5", 5]].forEach(([id, d]) => $(id).addEventListener("click", () => setBpm(m.bpm + d)));
+// 数字を打って決める（30〜300）。打っている途中は変えず、決めたときに直す
+$("bpmNum").addEventListener("focus", e => e.target.select());
+$("bpmNum").addEventListener("change", e => { const v = Number(e.target.value); if (v > 0) setBpm(v); e.target.value = m.bpm; });
+$("bpmNum").addEventListener("keydown", e => { if (e.key === "Enter") e.target.blur(); });
+// −・＋ は1つずつ。押し続けると続けて変わる
+[["tDown", -1], ["tUp", 1]].forEach(([id, d]) => {
+  let t = 0; const b = $(id), end = () => clearTimeout(t);
+  b.addEventListener("pointerdown", () => { setBpm(m.bpm + d); let wait = 400; const go = () => { t = setTimeout(() => { setBpm(m.bpm + d); wait = Math.max(40, wait * 0.6); go(); }, wait); }; end(); go(); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, end));
+  b.addEventListener("click", e => { if (e.detail === 0) setBpm(m.bpm + d); });   // キーボードで押したとき
+  b.addEventListener("contextmenu", e => e.preventDefault());
+});
 $("go").addEventListener("click", () => m.on ? stop() : start());
 $("beats").addEventListener("input", e => { const n = Number(e.target.value); if (n === m.beats) return; m.beats = n; store.set("mt-beats", String(n)); $("beatsOut").textContent = beatName(n); dots(); clock.setBeats(n); });
 $("sub8").addEventListener("change", e => { m.sub = e.target.checked; store.set("mt-sub", m.sub ? "1" : "0"); });
