@@ -75,7 +75,8 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 21px; letter-sp
 .toc .shelf.flat a.book.on { transform: translateY(-8px); }
 .toc .shelf.flat a.book.made { background: var(--img) center / 100% 100% no-repeat, linear-gradient(170deg, var(--c1), var(--c2)); background-blend-mode: multiply; }
 .toc .shelf.flat a.book .foil { position: absolute; inset: 2.4% 3% 2.4% 4.5%; background: var(--foil); opacity: .92; -webkit-mask: var(--pt) center / 100% 100% no-repeat; mask: var(--pt) center / 100% 100% no-repeat; }
-.toc .shelf.flat a.book .foil.open { inset: 0 0 0 4%; }
+.toc .shelf.flat a.book .foil.ptn { inset: 0 0 0 4%; opacity: .3; }   /* 柄は表紙に馴染む薄さ */
+.toc .shelf.flat a.book .foil:not(.ptn) { opacity: .7; }
 .toc .shelf.flat a.book .foil.flip { transform: scaleX(-1); }
 .toc .shelf.flat a.book .rim { position: absolute; inset: 2.6% 3.4% 2.6% 5.4%; border: 1px solid var(--rim); opacity: .85; }
 .toc .shelf.flat a.book .rim.r2 { outline: 1px solid var(--rim); outline-offset: -4px; }
@@ -3118,16 +3119,41 @@ const TONES = [["g1", "#24543f", "#12302a", 0, "#a6dcb8"], ["g2", "#34744f", "#1
   ["n5", "#cdd1d4", "#a0a6ac", 1, "#6f7b88"], ["n6", "#f1f1ee", "#cfd1d0", 1, "#8a949e"], ["n7", "#fbf5e8", "#ddd4c1", 1, "#c59f62"], ["b1", "#2a416b", "#141f3a", 0, "#a9bfe6"], ["b2", "#5c7fa3", "#33506f", 0, "#cfe0f2"], ["b3", "#c4d8e6", "#96b2c6", 1, "#5a86b4"]]
   .map(([id, a, b, light, rib]) => ({ id, c: [a, b], light, rib }));
 // 箔: g＝線画の色、rim＝枠の線、ink＝題名の字。濃い本は金・銀・白、淡い本は黒・焦げ茶・鉛色
-const FOIL = { gold: { g: "linear-gradient(135deg,#efd592,#b9924b 45%,#f2dc9c 70%,#ad8842)", rim: "#c9a35a", ink: "#f4e2ae" }, silver: { g: "linear-gradient(135deg,#eef2f5,#a9b1bb 50%,#f4f6f8)", rim: "#c3cad2", ink: "#f1f4f7" }, white: { g: "#f6f4ee", rim: "#eceae3", ink: "#fffdf6" },
-  black: { g: "#1d1f22", rim: "#26282c", ink: "#17191b" }, bronze: { g: "linear-gradient(135deg,#9a7434,#72531f 50%,#a37d3b)", rim: "#86662c", ink: "#5a3f13" }, lead: { g: "linear-gradient(135deg,#6f7780,#454c55 50%,#7b838c)", rim: "#59616a", ink: "#30363d" } };
+// 題名の字は、真っ白・真っ黒をやめてグレーに（2026-12-25 本人「白が気持ち悪いから、文字をグレーに」）。白っぽい本は焦げ茶の箔でも字はグレー
+const FOIL = { gold: { g: "linear-gradient(135deg,#efd592,#b9924b 45%,#f2dc9c 70%,#ad8842)", rim: "#c9a35a", ink: "#f4e2ae" }, silver: { g: "linear-gradient(135deg,#eef2f5,#a9b1bb 50%,#f4f6f8)", rim: "#c3cad2", ink: "#c3c8ce" }, white: { g: "#f6f4ee", rim: "#eceae3", ink: "#c3c8ce" },
+  black: { g: "#1d1f22", rim: "#26282c", ink: "#565d65" }, bronze: { g: "linear-gradient(135deg,#9a7434,#72531f 50%,#a37d3b)", rim: "#86662c", ink: "#5a3f13" }, lead: { g: "linear-gradient(135deg,#6f7780,#454c55 50%,#7b838c)", rim: "#59616a", ink: "#565d65" } };
 const FOILS = [["gold", "silver", "white", "gold"], ["black", "black", "bronze", "lead"]];
-const PATTERNS = 28, FRAMED = 8;   // 1〜8 枠つき（組紐・蔦・アカンサス・麦と野花・月と太陽・桜・菱格子・燕と雲）。9〜 は枠なしで、枠線は CSS で0〜2本: 野の草・つるバラ・シダ・藤／星空・三日月・雪・雪の松／雲・波・綿毛・秋の葉／ラベンダー・白樺・雨の池・山とオーロラ／葉脈・木の節・芽吹き・波紋
-const MOODS = [[/^花のワルツ|^結婚/, [10, 12, 6, 27, 21], ["n7", "g7", "n6", "g6"]], [/雪|冬|菩提樹|クリスマス|もみの木|ひいらぎ|きよし|聖し|ひつじ|ジングル|もろびと|御子|天には栄え|ホワイト|スケーター|くるみ割り|Winter|Holy|Noel/i, [15, 16, 24, 13], ["n6", "n5", "b3", "b2", "b1", "n3", "n1"]],
-  [/星|月|蛍|夜|ノクターン|ナハト|Moon|Star|トロイメライ|夢|子守歌/i, [13, 14, 24, 5], ["b1", "n0", "n1", "b2", "g1", "n2"]], [/海|波|舟|浜|水辺|モルダウ|白鳥|河|River|ドナウ|サンタ・ルチア/i, [18, 28, 23, 14], ["b2", "b3", "b1", "g8", "n5"]],
-  [/秋|枯葉|落葉|赤とんぼ|麦|故郷|里|テネシー|家路/, [20, 22, 26, 9, 4], ["n2", "g5", "n7", "n4", "g4"]], [/花|ばら|結婚|バラ|薔薇|春|桜|さくら|すみれ|エーデルワイス|リラ|愛|恋|ラヴ|Love/i, [10, 12, 6, 27, 21, 19], ["n7", "g7", "n6", "g3", "g6", "n4"]],
-  [/空|雲|風|鳥|飛|翼|虹|ナウシカ|ラピュタ|君をのせて|朝/, [17, 19, 24, 8], ["b3", "b2", "n5", "n6", "g7"]], [/森|草|木|緑|農夫|牧|トトロ|もののけ|アシタカ|狩|グリーン|カエル|羊/, [11, 25, 26, 22, 9, 27, 2], ["g1", "g2", "g3", "g4", "g6", "g8"]],
-  [/メヌエット|ガヴォット|ソナタ|協奏|組曲|ブーレ|ジーグ|サラバンド|アルマンド|クーラント|カノン|アリア|バッハ|ヘンデル|モーツァルト|セレナ/, [1, 3, 7, 2, 25, 26, 28, 11], null]];
-const PALE = { 12: "--ink:#5a3f13;--rim:#a98443;--c1:#ece4d2;--plate:#f7f1e3;", 16: "--ink:#1f3a55;--rim:#4f7fae;--c1:#dbe9ee;--plate:#eef5f7;" };   // 1冊ずつ描いた表紙のうち淡いもの（象牙・氷）は、黒い札をやめて同じ色みの札に
+   // 1〜8 枠つき（組紐・蔦・アカンサス・麦と野花・月と太陽・桜・菱格子・燕と雲）。9〜 は枠なしで、枠線は CSS で0〜2本: 野の草・つるバラ・シダ・藤／星空・三日月・雪・雪の松／雲・波・綿毛・秋の葉／ラベンダー・白樺・雨の池・山とオーロラ／葉脈・木の節・芽吹き・波紋
+// 表紙は絵にせず、細かいくり返しの柄を薄く入れる（2026-12-25 本人「山とか葉っぱとかタンポポとかはなし。柄っぽい方がいい。馴染んでいて、インパクトに引っ張られないもの」）。
+// 絵の線画（foil-2・4〜6・8〜28）と、葉・花・星座・貝などの絵の表紙は使わない。柄は題名とゆるく関連させる（星→小さな星、海→青海波、雪→小さな結晶）
+const PTN = (() => {
+  const L = (d, w = 1.6) => `<path d='${d}' fill='none' stroke='#000' stroke-width='${w}' stroke-linecap='round'/>`, dot = (x, y, r) => `<circle cx='${x}' cy='${y}' r='${r}'/>`;
+  const star = (x, y, r) => `<path d='M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z'/>`;
+  const flake = (x, y, r) => [0, 60, 120].map(a => `<g transform='rotate(${a} ${x} ${y})'>${L(`M${x} ${y - r}V${y + r}M${x - r * .3} ${y - r * .85}L${x} ${y - r * .55}L${x + r * .3} ${y - r * .85}M${x - r * .3} ${y + r * .85}L${x} ${y + r * .55}L${x + r * .3} ${y + r * .85}`, 1.5)}</g>`).join("");
+  const y15 = r => Math.sqrt(Math.max(0, r * r - 225)), side = (x, r) => r > 15 ? L(x ? `M${x - r} 15A${r} ${r} 0 0 1 ${x - y15(r)} 0` : `M${r} 15A${r} ${r} 0 0 0 ${y15(r)} 0`) : L(x ? `M${x - r} 15A${r} ${r} 0 0 1 ${x} ${15 - r}` : `M${r} 15A${r} ${r} 0 0 0 0 ${15 - r}`);   // 青海波の、となりの列の輪
+  const arcs = (x, y) => [30, 21, 12].map(r => L(`M${x - r} ${y}A${r} ${r} 0 0 1 ${x + r} ${y}`)).join("");
+  const T = { stars: [56, 56, star(14, 14, 9) + star(42, 42, 6) + dot(42, 14, 1.3) + dot(14, 42, 1.3)], snow: [68, 68, flake(17, 17, 12) + flake(51, 51, 9) + dot(51, 17, 1.6) + dot(17, 51, 1.6)],
+    seigaiha: [60, 30, arcs(30, 30) + `<g>${[30, 21, 12].map(r => side(0, r) + side(60, r)).join("")}</g>`],
+    wave: [60, 22, L("M0 11Q15 1 30 11T60 11")], tatewaku: [44, 80, L("M8 0Q20 20 8 40T8 80M36 0Q24 20 36 40T36 80")], lozenge: [36, 52, L("M0 26L18 0L36 26L18 52Z", 1.4) + dot(18, 26, 1.8)],
+    hex: [48, 83.14, L("M24 0V13.86L48 27.71V55.43L24 69.28V83.14M24 13.86L0 27.71V55.43L24 69.28", 1.4)], shippo: [48, 48, L("M24 0A24 24 0 0 1 24 48A24 24 0 0 1 24 0M0 0A24 24 0 0 0 24 24A24 24 0 0 0 48 0M0 48A24 24 0 0 1 24 24A24 24 0 0 1 48 48", 1.4)],
+    strings: [52, 40, L("M8 0V40", 2.2) + L("M16 0V40", 1.7) + L("M24 0V40", 1.2) + L("M32 0V40", .8)], chevron: [44, 24, L("M0 18L22 4L44 18")], dots: [32, 32, dot(8, 8, 2.1) + dot(24, 24, 2.1)],
+    herring: [48, 48, L("M0 0L24 24M0 16L24 40M0 32L24 56M0 -16L24 8M24 24L48 0M24 40L48 16M24 56L48 32M24 8L48 -16", 1.4)] };
+  return Object.fromEntries(Object.entries(T).map(([k, [w, h, body]]) => [k, `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400' width='300' height='400' preserveAspectRatio='none'><defs><pattern id='p' width='${w}' height='${h}' patternUnits='userSpaceOnUse'>${body}</pattern></defs><rect width='300' height='400' fill='url(#p)'/></svg>`)}")`]));
+})();
+// 上から順に最初に当たった行を使う: [題名, 柄（数字は枠の線画）, 色, 1冊ずつ描いた表紙]
+const NEUTRAL = [1, "lozenge", "strings", 3, "herring", "hex", 7, "dots", "shippo"], PLAIN = [1, 2, 4, 9, 14];
+const NIGHT = ["b1", "n0", "n1", "b2", "n2"], SNOW = ["n6", "n5", "b3", "b2", "b1", "n3", "n1"], WATER = ["b2", "b3", "b1", "g8", "n5"], SKY = ["b3", "b2", "n5", "n6", "g7"], GREEN = ["g1", "g2", "g3", "g4", "g6", "g8"], AUTUMN = ["n2", "g5", "n7", "n4", "g4"], SOFT = ["n7", "g7", "n6", "g3", "g6", "n4"];
+const MOODS = [[/星|きらめき|キラキラ/, ["stars"], NIGHT],
+  [/菩提樹/, ["hex"], GREEN], [/時計/, ["strings"], ["n2", "n1", "g5"]],
+  [/雪|冬|クリスマス|もみの木|ひいらぎ|きよし|ひつじ|ジングル|もろびと|御子|天には栄え|スケーター|くるみ割り|レット・イット・ゴー|北の国/, ["snow", "stars", "dots"], SNOW, [16]],
+  [/月|夜|ノクターン|ナハト|ムーン|トロイメライ|夢|子守歌|ララルー/, ["stars", "dots", "tatewaku"], NIGHT],
+  [/枯葉|木枯らし|秋|赤とんぼ/, ["chevron", "herring"], AUTUMN],
+  [/海|波|舟|浜|水辺|モルダウ|白鳥|河|川|ドナウ|ルチア|ソレント|ます|橋|ポニョ|スワニー|boat|タイタニック|ハート・ウィル|カエル|蘇州/, ["seigaiha", "wave"], WATER],
+  [/空|雲|風|鳥|飛|翼|虹|嵐|朝|太陽|ナウシカ|君をのせて|Flying|エトピリカ|旅立ち|上を向いて|晴れ/, ["tatewaku", "wave"], SKY],
+  [/春|花|ばら|バラ(?!ー)|エーデルワイス|アマポーラ|ハナミズキ|ロスマリン|さくら|ちょうちょう/, ["shippo", "dots"], SOFT],
+  [/故郷|家路|農夫|牧|羊|里|タラ|狩|さんぽ/, ["herring", "chevron", "lozenge"], [...AUTUMN, "g3"]],
+  [/森|木|緑|トトロ|もののけ|アシタカ|グリーン|Arrietty|いのち/, ["hex", "lozenge"], GREEN]];
+const PALE = { 12: "--ink:#565d65;--rim:#a98443;--c1:#ece4d2;--plate:#e6e1d6;", 16: "--ink:#1f3a55;--rim:#4f7fae;--c1:#dbe9ee;--plate:#eef5f7;" };   // 1冊ずつ描いた表紙のうち淡いもの（象牙・氷）は、黒い札をやめて同じ色みの札に
 const madeOf = new Set(), looks = new Map();   // 使った組み合わせ（色＋線画）＝同じ表紙を2冊作らない／曲ごとに一度決めた表紙＝棚を切り替えても変えない
 function coverOf(s, lv) {
   const a = document.createElement("a"); a.href = "#" + s.openId; a.dataset.g = s.bookOf; a.className = "book" + (s.priv ? " priv" : ""); a.title = s.title;
@@ -3135,12 +3161,12 @@ function coverOf(s, lv) {
   // 隣の本と同じ表紙にならないように、曲ごとに決まった色から順にずらす
   const kept = looks.get(s.id); let dress = kept;
   if (!kept) {
-  const mood = MOODS.find(m => m[0].test(s.title)), mix = (mood && mood[2]) || hsh % 5 > 1;   // 雰囲気のある題名は必ず組み合わせで。ほかも6割は組み合わせ、残りは1冊ずつ描いた表紙
+  const mood = MOODS.find(m => m[0].test(s.title)), mix = mood && !mood[3] || hsh % 5 > 0;   // 8割は組み合わせ、残りは1冊ずつ描いた表紙（どちらも題名に合うものだけ）
   const was = shelf._hues || (shelf._hues = []), pats = shelf._pats || (shelf._pats = []);
-  const pool = !mix ? COVERS : mood && mood[2] ? TONES.filter(t => mood[2].includes(t.id)) : TONES, step = pool.length % 7 ? 7 : 5;
+  const pool = !mix ? COVERS.filter(c => (mood ? mood[3] : PLAIN).includes(c.id)) : mood ? TONES.filter(t => mood[2].includes(t.id)) : TONES, step = pool.length % 7 ? 7 : 5;
   // 隣（左）と真上の本に近い色・同じ線画が並ばないように、使ったばかりのものは避ける
   let k = (hsh >>> 3) % pool.length; for (let j = 0; j < pool.length && was.includes(pool[k].id); j++) k = (k + step) % pool.length;
-  const arts = mood ? mood[1] : Array.from({ length: PATTERNS }, (_, i) => i + 1); let q = (hsh >>> 13) % arts.length;
+  const arts = mood ? mood[1] : NEUTRAL; let q = (hsh >>> 13) % arts.length;
   if (mix) for (let t = 0; t < pool.length; t++) {   // その色で使える線画が残っていなければ、次の色で探す（同じ表紙を2冊作らない）
     for (let j = 0; j < arts.length && (pats.includes(arts[q]) || madeOf.has(pool[k].id + arts[q])); j++) q = (q + 1) % arts.length;
     if (!madeOf.has(pool[k].id + arts[q])) break; k = (k + 1) % pool.length;
@@ -3148,9 +3174,9 @@ function coverOf(s, lv) {
   const look = pool[k]; was.push(look.id); if (was.length > 5) was.shift();
   if (mix) {
     const pt = arts[q]; pats.push(pt); if (pats.length > 3) pats.shift(); madeOf.add(look.id + pt);
-    const foil = FOIL[FOILS[look.light][(hsh >>> 7) % 4]];
-    dress = { made: true, foil: "foil" + (pt > FRAMED ? " open" : "") + ((hsh >>> 11) % 2 && pt !== 3 ? " flip" : ""), rim: pt > FRAMED ? (hsh >>> 15) % 3 : 0,
-      css: `--img:url(art/leather-${1 + (hsh >>> 17) % 4}.jpg);--c1:${look.c[0]};--c2:${look.c[1]};--foil:${foil.g};--rim:${foil.rim};--ink:${foil.ink};--plate:${look.light ? `color-mix(in srgb, ${look.c[0]} 82%, #fff)` : `color-mix(in srgb, ${look.c[1]} 80%, #000)`};--pt:url(art/foil-${pt}.png);` };
+    const foil = FOIL[FOILS[look.light][(hsh >>> 7) % 4]], whitish = /^n[4-7]$/.test(look.id);
+    dress = { made: true, foil: "foil" + (PTN[pt] ? " ptn" : "") + ((hsh >>> 11) % 2 && pt !== 3 ? " flip" : ""), rim: PTN[pt] ? 1 + (hsh >>> 15) % 2 : 0,
+      css: `--img:url(art/leather-${1 + (hsh >>> 17) % 4}.jpg);--c1:${look.c[0]};--c2:${look.c[1]};--foil:${foil.g};--rim:${foil.rim};--ink:${look.id === "n4" ? "#3a4047" : whitish ? "#565d65" : foil.ink};--plate:${whitish ? `color-mix(in srgb, ${look.c[0]} 88%, #7d848c)` : look.light ? `color-mix(in srgb, ${look.c[0]} 82%, #fff)` : `color-mix(in srgb, ${look.c[1]} 80%, #000)`};--pt:${PTN[pt] || `url(art/foil-${pt}.png)`};` };
   } else dress = { pale: PALE[look.id], css: `--img:url(art/cover-${look.id}.jpg);${PALE[look.id] || ""}` };
   dress.css += `--rc:${look.rib};`; looks.set(s.id, dress);
   }
@@ -3180,13 +3206,30 @@ function ribbonOf(s, hsh) {
     e.preventDefault(); e.stopPropagation();   // 本を開かずに、しおりだけ動かす
     const had = marks.has(s.bookOf); had ? marks.delete(s.bookOf) : marks.add(s.bookOf);
     try { localStorage.setItem(MARK_KEY, JSON.stringify([...marks])); } catch (err) { console.warn("しおりを保存できませんでした", err); had ? marks.add(s.bookOf) : marks.delete(s.bookOf); }
-    show(); showMarksTab();
+    [...shelfItems, ...recentItems].forEach(b => { if (b.dataset.g === s.bookOf) b.querySelector(".ribbon").setAttribute("aria-pressed", String(marks.has(s.bookOf))); });   // 同じ本が「最近」にもあるとき、両方のしおりを揃える
+    showMarksTab();
   };
   r.addEventListener("click", turn);
   r.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") turn(e); });
   return r;
 }
 let showMarksTab = () => {};
+// 最近開いた曲（2026-12-25 本人「曲数が増えて見つけるのが難しい」「最近のやつを優先」）。新しい順に { k: 本, id: 最後に開いた版 } を覚え、
+// 「ぜんぶ」のいちばん上の段と「最近」の切り替えに出す。下の棚の本はそのまま残し、同じ表紙の写しを並べる
+const RECENT_KEY = "score-recent-v1", RECENT_KEEP = 30, RECENT_SHOW = 15;
+let recents = [], recentItems = [], showRecentTab = () => {};
+try { const v = JSON.parse(localStorage.getItem(RECENT_KEY)); if (Array.isArray(v)) recents = v.filter(x => x && typeof x.k === "string" && typeof x.id === "string"); } catch (e) { console.warn("最近の曲を読めませんでした", e); }
+function noteRecent(sec) {
+  recents = [{ k: sec._book, id: sec.id }, ...recents.filter(x => x.k !== sec._book)].slice(0, RECENT_KEEP);
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify(recents)); } catch (e) { console.warn("最近の曲を保存できませんでした", e); }
+  showRecentTab();
+}
+const bookInfo = new Map();   // 本 → 表紙を作るもと
+function recentBooks(n) {
+  return recentItems = recents.filter(x => bookInfo.has(x.k)).slice(0, n).map(x => {
+    const s = bookInfo.get(x.k), c = coverOf(SONGS.some(o => o.id === x.id && !o.hidden) ? Object.assign({}, s, { openId: x.id }) : s, ""); c.dataset.recent = "1"; return c;
+  });
+}
 // 棚は「いま弾ける順」（2026-12-25 本人「第1と第4ポジションを基準に、今のレベルに合わせて並びを変えて」）。棚と並びの値は private/ensemble/level.js が付ける
 const ZONE = {"mary":[1,3.64],"twinkle":[1,3.66],"kaeru":[1,4.37],"chocho":[1,3.75],"london":[1,3.71],"birthday":[1,4.51],"kodokei-easy":[1,4.46],"kodokei":[3,11.26],"joy":[1,4],"saints":[1,3.88],"minuet":[0,22.31],"amazing":[1,3.63],"amazing-duet1":[1,3.89],"amazing-duet2":[1,3.49],"amazing-duet":[1,3.89],"silentnight":[0,23.6],"greensleeves":[2,7.63],"goinghome":[3,10.93],"gymnopedie":[3,6.09],"canon-easy1":[1,3.25],"canon-easy2":[1,3.48],"canon-bass":[2,5.22],"canon-melody":[3,16.44],"canon-var":[3,17.78],"humoresque":[3,15.59],"mother":[0,22.68],"largofull":[2,12.85],"rusalka":[3,7.05],"slavonic":[3,10.71],"rondo":[3,11.73],"brahms-lullaby":[2,7.6],"gossec-gavotte":[2,6.88],"bach-air":[3,14.02],"elgar-salut":[3,9.66],"bach-prelude":[2,7.71],"saint-saens-swan":[3,11.61],"schumann-traumerei":[3,11.9],"faure-apres":[2,7.74],"rachmaninoff-vocalise":[3,11.23],"tchaikovsky-andante":[3,8.79],"american":[3,8.44],"bach-musette":[3,11.01],"schumann-happy-farmer":[2,8.01],"flies-wiegenlied":[2,6.37],"handel-largo":[0,22.39],"gounod-ave-maria":[3,11.62],"bach-jesu-joy":[3,11.84],"eine-kleine-1":[0,23.48],"eine-kleine-2":[1,5.6],"eine-kleine-3":[1,4.32],"bach-arioso":[3,16.89],"bach-suite3-bourree":[2,7.65],"beethoven-minuet-g":[3,11.23],"beethoven-sonata3":[3,10.6],"brahms-hungarian5":[3,11.98],"brahms-waltz":[3,13.42],"concerto2":[0,23.12],"debussy-clair":[3,10.31],"elgar-concerto":[3,9.91],"faure-elegie":[3,12.32],"faure-sicilienne":[3,11.22],"gluck-melody":[3,13.27],"grieg-morning":[2,12.15],"hoffstetter-serenade":[3,13.52],"lully-gavotte":[3,15.34],"massenet-elegie":[0,22.16],"massenet-meditation":[3,14.48],"mendelssohn-song-without-words":[3,13.73],"mendelssohn-wings":[2,7.39],"offenbach-barcarolle":[3,5.34],"pergolesi-nina":[2,9.56],"popper-rhapsody":[3,15.36],"rimsky-bumblebee":[3,17.22],"saint-saens-concerto1":[3,14.61],"schubert-ave-maria":[2,9.07],"schubert-serenade":[3,6.79],"tchaikovsky-nocturne":[3,17.51],"tchaikovsky-old-french":[2,6.59],"vivaldi-winter":[3,20.17],"weber-hunters":[3,12.27],"joy-vc4-1":[3,7.75],"joy-vc4-2":[0,23.69],"joy-vc4-3":[1,5.42],"joy-vc4-4":[1,4.38],"minuet-easy":[1,4.38],"silentnight-easy":[1,4.1],"greensleeves-easy":[2,6.01],"gymnopedie-easy":[1,4.01],"humoresque-easy":[1,4.3],"rusalka-easy":[1,4.12],"slavonic-easy":[0,23.61],"gossec-gavotte-easy":[2,6.19],"elgar-salut-easy":[2,6.66],"bach-prelude-easy":[2,7.83],"american-easy":[3,13.69],"bach-musette-easy":[2,8.06],"flies-wiegenlied-easy":[1,4.59],"bach-jesu-joy-easy":[1,5.42],"bach-arioso-easy":[1,5.49],"beethoven-minuet-g-easy":[0,23.6],"brahms-hungarian5-easy":[2,10.22],"brahms-waltz-easy":[2,9.56],"debussy-clair-easy":[2,11.13],"gluck-melody-easy":[3,9.54],"grieg-morning-easy":[2,13.98],"hoffstetter-serenade-easy":[0,22.62],"lully-gavotte-easy":[0,23],"massenet-meditation-easy":[2,5.9],"pergolesi-nina-easy":[2,6.13],"tchaikovsky-nocturne-easy":[2,7.33],"vivaldi-winter-easy":[2,11.5],"weber-hunters-easy":[2,6.05],"breval-c-1":[0,23.11],"breval-c-1-vc2":[0,22.77],"breval-c-2":[0,22.89],"breval-c-2-vc2":[1,5.31],"bach-s1-allemande":[0,25.01],"bach-s1-courante":[2,6.99],"bach-s1-gigue":[0,23.58],"bach-s1-menuet":[2,6.89],"bach-s1-sarabande":[1,5.89],"bach-s2-menuet":[0,24.29],"bach-s3-gigue":[2,7.41],"bach-s4-bourree":[2,13.76],"xmas-deck":[0,22.67],"xmas-nowell":[1,4.2],"xmas-jingle":[0,22.64],"xmas-joy":[1,5.08],"xmas-adeste":[1,3.85],"xmas-tannenbaum":[0,21.88],"xmas-wish":[1,4.75],"joy-long":[1,4.77],"silentnight-easy-long":[1,4.45],"silentnight-long":[0,23.63],"twinkle-long":[1,4.44],"xmas-adeste-long":[1,3.98],"xmas-deck-long":[0,23.29],"xmas-jingle-long":[2,5.83],"xmas-joy-long":[1,4.9],"xmas-nowell-long":[1,4.7],"xmas-tannenbaum-long":[0,22.52],"xmas-wish-long":[1,4.89]};
 const SHELVES = [["いま", "第1・第4ポジションで弾ける曲"], ["基礎", "第1ポジションだけの曲"], ["つぎ", "第1・第4で弾けるが、速い曲"], ["さき", "ほかのポジションも使う曲"]];
@@ -3200,7 +3243,7 @@ SONGS.forEach(s => {
 SHELVES.forEach(([name, full], i) => {
   const list = [...BOOKS.values()].filter(b => b.z[0] === i).sort((a, b) => a.open.stage - b.open.stage || a.z[1] - b.z[1]).map(b => Object.assign({}, b.head, { openId: b.open.id, bookOf: b.k, lv: b.open.stage })); if (!list.length) return;
   list.forEach((s, li) => {
-    if (FLAT) { const c = coverOf(s, ""); c.dataset.zone = name; c.dataset.lv = s.lv; shelfItems.push(c); return; }
+    if (FLAT) { bookInfo.set(s.bookOf, s); const c = coverOf(s, ""); c.dataset.zone = name; c.dataset.lv = s.lv; shelfItems.push(c); return; }
     if (li === 0) { const mark = document.createElement("span"); mark.className = "stage-mark"; mark.title = full; mark.setAttribute("aria-label", full); mark.textContent = name; shelfItems.push(mark); }
     // 背表紙: 題名の（…）は省き、長さで本の高さと厚みを決める。色は曲ごとに決まった夜の色（赤は使わない）
     const a = document.createElement("a"); a.href = "#" + s.openId; a.dataset.g = s.bookOf; a.className = "book" + (s.priv ? " priv" : ""); a.title = s.title;
@@ -3233,9 +3276,10 @@ const SEASONS = [["新年", ["season-auld-lang-syne", "season-blue-danube"]],
   ["冬", ["season-skaters-waltz", "season-der-lindenbaum", "vivaldi-winter"]],
   ["クリスマス", ["xmas-jingle", "silentnight", "xmas-tannenbaum", "xmas-deck", "xmas-joy", "xmas-nowell", "xmas-adeste", "xmas-wish", "duo-o-holy-night", "ens-whitexmas", "ens-hark", "ens-noel"]]];
 const WORKS = [["季節", SEASONS.flatMap(x => x[1])],
-  ["広田門田デュオ", ["duo-hoshimeguri", "duo-akatombo", "duo-o-holy-night", "duo-moonlight", "ens-bk-m-water-wide", "amazing-duet", "ens-bk-m-londonderry", "ens-bk-someday-prince", "bach-air", "ens-aveverum", "ens-bk-m-soshu"]],
+  ["HIROTA MONDEN DUO", ["duo-hoshimeguri", "duo-akatombo", "duo-o-holy-night", "duo-moonlight", "ens-bk-m-water-wide", "amazing-duet", "ens-bk-m-londonderry", "ens-bk-someday-prince", "bach-air", "ens-aveverum", "ens-bk-m-soshu"]],
   ["カルテット", ["season-blue-danube", "work-death-maiden", "work-consolation3", "work-frere-jacques", "ens-bk-m-moldau", "ens-cavalleria", "ens-bk-m-je-te-veux", "minuet", "schubert-ave-maria", "bach-prelude", "ens-bk-m-vie-en-rose"]],
   ["四月は君の嘘", ["debussy-clair", "twinkle", "work-sleeping-beauty", "work-kreutzer", "work-saintsaens-intro", "work-chopin-op25-5", "work-chopin-op25-11", "work-chopin-op10-12", "work-chopin-ballade1"]]];
+const RECENT = new Set();   // 「最近」の目印（中身は recents から）
 let work = null, parts4 = null;   // いま見ている作品（null＝ぜんぶ）と、その中の分け方（季節）
 {
   const keyOf = id => { const s = SONGS.find(x => x.id === id); return s && (s.group || s.id); };
@@ -3244,13 +3288,14 @@ let work = null, parts4 = null;   // いま見ている作品（null＝ぜんぶ
   const seasonOf = new Map(SEASONS.flatMap(([n, ids], i) => ids.map(id => [keyOf(id), [i, n]])));
   const all = () => rows.flatMap(r => [...r.children]), home = () => rows[0].firstChild.click();
   const byZone = SHELVES.map(([n], i) => [n, new Set([...BOOKS.values()].filter(b => b.z[0] === i).map(b => b.k)), 0]);
-  [["ぜんぶ", null, 0], ...byZone, ["しおり", marks, 0], ...WORKS.map(([n, ids]) => [n, new Set(ids.map(keyOf).filter(k => BOOKS.has(k))), 1])].forEach(([n, keys, at]) => {
+  [["ぜんぶ", null, 0], ["最近", RECENT, 0], ...byZone, ["しおり", marks, 0], ...WORKS.map(([n, ids]) => [n, new Set(ids.map(keyOf).filter(k => BOOKS.has(k))), 1])].forEach(([n, keys, at]) => {
     const row = rows[at];
-    if (keys && keys !== marks && !keys.size) return;
+    if (keys && keys !== marks && keys !== RECENT && !keys.size) return;
     const b = document.createElement("button"); b.type = "button"; b.textContent = n; b.setAttribute("aria-pressed", String(!keys));
     b.addEventListener("click", () => { work = keys; parts4 = n === "季節" ? seasonOf : null; all().forEach(x => x.setAttribute("aria-pressed", String(x === b))); packShelves(); });
     row.append(b);
     // 「しおり」は1冊でも挟んだときだけ出す。最後の1冊を外したら「ぜんぶ」へ戻る
+    if (keys === RECENT) (showRecentTab = () => { b.hidden = !recents.some(x => BOOKS.has(x.k)); })();
     if (keys === marks) (showMarksTab = () => { b.hidden = ![...marks].some(k => BOOKS.has(k)); if (b.hidden && work === marks) home(); })();
   });
   if (FLAT) toc.append(...rows);
@@ -3262,14 +3307,15 @@ function packShelves() {
   bookcase.innerHTML = "";
   if (FLAT) {   // 平置き: 棚1段に横長は5冊・スマホ（640px 未満）は3冊
     const per = innerWidth < 640 ? 3 : 5;
-    // レベルが変わる所で棚を改める（どの本がどの Lv か、棚ごとに分かるように。2026-11-20）
+    // レベルが変わっても棚は改めず詰めて並べ、変わり目の本の上に小さく Lv を出す（2026-12-25 本人「レベルで段落分けになっているから詰めていい」）。棚を改めるのは「いま・基礎・つぎ・さき」と季節の変わり目だけ
     // 棚はレベル別（2026-12-25 本人「なおかつレベル別に分けてほしい」）。ぜんぶ＝「いま」などの中を Lv 順に、作品＝Lv 順だけで分ける。Lv は、開く版のもの
-    let row = null, n = 0, zone = null;
-    const list = work ? shelfItems.filter(it => work.has(it.dataset.g)).sort((a, b) => (parts4 ? parts4.get(a.dataset.g)[0] - parts4.get(b.dataset.g)[0] : 0) || a.dataset.lv - b.dataset.lv) : shelfItems;
+    let row = null, n = 0, zone = null, level = null;
+    const list = work === RECENT ? recentBooks(RECENT_SHOW) : work ? shelfItems.filter(it => work.has(it.dataset.g)).sort((a, b) => (parts4 ? parts4.get(a.dataset.g)[0] - parts4.get(b.dataset.g)[0] : 0) || a.dataset.lv - b.dataset.lv) : [...recentBooks(per), ...shelfItems];
     list.forEach(it => {
-      const at = parts4 ? parts4.get(it.dataset.g)[1] : (work ? "" : it.dataset.zone + " ") + STAGE[it.dataset.lv], turn = at !== zone; zone = at;
+      const at = it.dataset.recent ? (work ? "" : "最近") : parts4 ? parts4.get(it.dataset.g)[1] : (work ? "" : it.dataset.zone), turn = at !== zone; zone = at;
+      const lv = it.dataset.recent || parts4 ? "" : STAGE[it.dataset.lv], tag = turn ? (at + " " + lv).trim() : lv !== level ? lv : ""; level = lv;
       const old = it.querySelector(".lv"); if (old) old.remove();
-      if (turn) { const m = document.createElement("span"); m.className = "lv"; m.textContent = zone; it.append(m); }
+      if (tag) { const m = document.createElement("span"); m.className = "lv"; m.textContent = tag; it.append(m); }
       if (!row || n >= per || (turn && n > 0)) { row = document.createElement("div"); row.className = "shelf flat"; row.style.setProperty("--per", per); bookcase.append(row); n = 0; }
       row.append(it); n++;
     });
@@ -4576,7 +4622,7 @@ SONGS.forEach(s => {
         setStart(saved, true);
       }
     } else if (playing && playing.btn === btn) stopAll();
-    const link = toc.querySelector('.toc-row a[data-g="' + (s.group || s.viewOf || s.id) + '"]'); if (link) link.classList.toggle("on", sec.open);
+    toc.querySelectorAll('.toc-row a[data-g="' + sec._book + '"]').forEach(a => a.classList.toggle("on", sec.open));
   });
   const PAN = { violin: -0.35, viola: 0.2 };
   const opts = () => ({ from: startAt(), bpm: Number(val.value), click: click.checked, loop: () => loop.checked,
@@ -4596,14 +4642,18 @@ const HASH_ALIAS = { "#canonmelody": "#canon", "#canon-melody": "#canon", "#cano
 // 閉じたら、開く前に見ていた棚の場所へ戻す（2026-12-25 本人「開いた瞬間のところに戻るとかにしたい」）。
 // 開いた時の「その本の、画面の中での高さ」を覚えておき、閉じたら同じ高さに来るまで動かす
 let place = null;   // { book: 本, top: 画面の中での高さ }。top が null なら画面のまん中へ
-const bookOf = sec => [...toc.querySelectorAll(".toc-row a")].find(a => a.dataset.g === sec._book);
-function rememberPlace(sec) {
-  const book = bookOf(sec), r = book && book.getBoundingClientRect();
+const bookOf = sec => [...toc.querySelectorAll(".toc-row a")].find(a => !a.dataset.recent && a.dataset.g === sec._book);
+function rememberPlace(sec, tapped) {
+  const book = tapped || bookOf(sec), r = book && book.getBoundingClientRect();
   place = { book, top: r && r.height && r.bottom > 0 && r.top < innerHeight ? r.top : null };
 }
 function closeSong(sec) {
   sec.open = false;
-  const seen = el => el && el.isConnected && el.getBoundingClientRect().height, book = place && seen(place.book) ? place.book : bookOf(sec);
+  const was = place && place.book;
+  if (FLAT && (!work || work === RECENT)) packShelves();   // いま閉じた曲を「最近」の先頭へ
+  const seen = el => el && el.isConnected && el.getBoundingClientRect().height;
+  // 「最近」の本から開いたときは、並べ直したあとの同じ本を目印にする
+  const same = was && was.dataset.recent ? recentItems.find(b => b.dataset.g === was.dataset.g) : was, book = seen(same) ? same : bookOf(sec);
   const top = place && place.top != null ? place.top : null; place = null;
   if (!seen(book)) return;
   const put = () => { const r = book.getBoundingClientRect(); scrollBy({ top: r.top - (top != null ? top : (innerHeight - r.height) / 2), behavior: "instant" }); };
@@ -4614,12 +4664,13 @@ document.addEventListener("click", e => {
   e.preventDefault(); closeSong(h.parentElement);
 });
 // 目次や目印で曲を指したら、その曲を開いてそこへ移る
-function openSong(hash, keepTop) {   // keepTop: いまの曲の上端の位置。楽譜の切り替えでは画面を動かさない
+function openSong(hash, keepTop, tapped) {   // keepTop: いまの曲の上端の位置。楽譜の切り替えでは画面を動かさない
   if (!hash || !/^#[A-Za-z0-9_-]+$/.test(hash)) return;
   const target = document.querySelector(HASH_ALIAS[hash] || hash);
   if (!target || !target.classList.contains("song")) return;
   document.querySelectorAll(".song[open]").forEach(d => { if (d !== target) d.open = false; });
-  if (keepTop == null) rememberPlace(target);
+  if (keepTop == null) rememberPlace(target, tapped);
+  noteRecent(target);
   toc.before(target);   // 楽譜は目次の枠の上（見出しのすぐ下）に出す
   target.open = true;
   if (keepTop != null) { scrollBy(0, target.getBoundingClientRect().top - keepTop); return; }
@@ -4630,7 +4681,7 @@ toc.addEventListener("click", e => {
   e.preventDefault();
   const target = document.querySelector(a.getAttribute("href"));
   if (target && target.open) { closeSong(target); return; }
-  openSong(a.getAttribute("href"));
+  openSong(a.getAttribute("href"), null, a.dataset.g ? a : null);
   try { history.replaceState(null, "", a.getAttribute("href")); } catch (err) { /* 書き換えられない画面でも開くだけはする */ }
 });
 addEventListener("hashchange", () => openSong(location.hash));
