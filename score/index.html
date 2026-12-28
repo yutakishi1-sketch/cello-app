@@ -133,7 +133,22 @@ h2 { font-family: var(--f-display); font-weight: 700; font-size: 21px; letter-sp
 .duo .names-sw button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); font-weight: 700; }
 .duo .names-sw + .names-sw button[aria-pressed="true"] { background: rgba(201,165,78,.18); color: #f0d98f; border-color: var(--gold); }
 .duo .names-sw + .names-sw button[aria-pressed="false"] { opacity: .55; text-decoration: line-through; }
-@media (max-width: 639px) { .duo { flex-wrap: nowrap; justify-content: space-between; gap: 6px; } .duo .names-sw + .names-sw { gap: 4px; } .duo .names-sw button { padding: 0 8px; letter-spacing: 0; } }
+@media (max-width: 639px) { .duo { gap: 6px; } .duo .names-sw + .names-sw { gap: 4px; order: 1; } .duo .names-sw button { padding: 0 8px; letter-spacing: 0; } }
+.duo .names-sw { flex-wrap: wrap; }
+.duo .pdf { margin-left: auto; font: 600 16px var(--f-latin); letter-spacing: .08em; min-height: 40px; padding: 0 14px; background: none; color: var(--gold); border: 1px solid var(--gold-dim); cursor: pointer; }
+/* 紙の楽譜: 白い紙に黒の楽譜。このまま見せる・PDF にして送る */
+.paper { position: fixed; inset: 0; z-index: 55; background: var(--bg); display: flex; flex-direction: column; }
+.paper-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
+.paper-bar .stand-title { min-width: 120px; }
+@media (max-width: 639px) { .paper-bar .stand-title { flex: 1 0 calc(100% - 60px); } .paper-bar button.x { order: 0; } .paper-bar .pick, .paper-bar .go { order: 1; } }
+.paper-bar button { font: inherit; font-size: 14px; min-height: 44px; min-width: 44px; padding: 0 14px; background: none; color: var(--gold-soft); border: 1px solid var(--gold-dim); cursor: pointer; }
+.paper-bar .pick { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.paper-bar .pick button { padding: 0 10px; }
+.paper-bar .pick button[aria-pressed="true"] { background: rgba(201,165,78,.18); color: #f0d98f; border-color: var(--gold); }
+.paper-bar .go { background: var(--gold); color: var(--on-gold); font-weight: 700; }
+.paper-bar .go:disabled { opacity: .4; cursor: default; }
+.paper-pages { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; padding: 4px 12px max(16px, env(safe-area-inset-bottom)); display: grid; gap: 16px; justify-items: center; align-content: start; }
+.paper-pages img { display: block; width: min(100%, 860px); height: auto; aspect-ratio: 210 / 297; background: #fff; }
 .notes, .about-all { border-top: 1px solid var(--line); padding-top: 4px; font-size: 13px; color: var(--muted); }
 .notes > summary, .about-all > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--gold-soft); font-size: 13px; }
 .notes > summary::-webkit-details-marker, .about-all > summary::-webkit-details-marker { display: none; }
@@ -2876,8 +2891,9 @@ function partEvents(head, clef, raw) {
 }
 function duoEvents(song, part) {
   const d = DUO.get(song.viewOf), c = d.ev || (d.ev = {});
-  return c[part] || (c[part] = partEvents(d.raw.head, part === "rh" ? "treble" : "bass", d.raw[part]));
+  return c[part] || (c[part] = partEvents(d.raw.head, part === "rh" || part === "vn" ? "treble" : "bass", part === "vn" ? vnRaw(d) : d.raw[part]));
 }
+const vnRaw = d => d.raw.vn || (d.raw.vn = violinAbc(d.raw.head + " clef=bass\n" + d.raw.vc).body);
 // 小節の頭の時刻も、もとのチェロの楽譜から1度だけ作って3枚で使う（段を重ねた楽譜では、拍子が変わった後の全休符の長さが変わる）
 function duoOrder(song) {
   const d = DUO.get(song.viewOf); if (d.order) return d.order;
@@ -2886,7 +2902,7 @@ function duoOrder(song) {
 }
 // 画面の楽譜の音符と結びつける（光らせるため）。並び順は同じなので、段ごとに何番目の音符かで対応させる
 function duoSeq(song) {
-  const parts = song.view === "チェロ" ? ["vc"] : song.view === "ピアノ" ? ["rh", "lh"] : ["vc", "rh", "lh"];
+  const parts = song.view === "チェロ" ? ["vc"] : song.view === "ピアノ" ? ["rh", "lh"] : song.view === "バイオリン" ? ["vn"] : ["vc", "rh", "lh"];
   return { tracks: parts.map((p, si) => {
     const e = duoEvents(song, p), shown = new Set();
     (song.tune.lines || []).forEach(l => l.staff && l.staff[si] && l.staff[si].voices.forEach(v => v.forEach(x => { if (x.el_type === "note" && x.pitches && !x.rest) shown.add(x.startChar); })));
@@ -2901,6 +2917,81 @@ const PUBLIC_VERSION = { canon: "旋律と低音（楽譜帳）", "bach-air": "�
   const gs = new Set(PRIVATE.map(p => p.group).filter(Boolean));
   SONGS.forEach(s => { if (!s.priv && gs.has(s.id) && !s.group) { s.group = s.id; s.version = PUBLIC_VERSION[s.id] || "楽譜帳の版"; } });
 })();
+
+// ── バイオリンの楽譜（2026-12-28 本人「一緒に弾くために、すべての曲にバイオリンバージョンの楽譜も欲しい」）──
+// 合奏の曲は、もとの楽譜にあるバイオリンのパートをそのまま見せる。ほかの曲は、チェロの楽譜から作る:
+// 調・小節・リズム・スラー・強弱は同じまま、音の高さだけをオクターブ単位でバイオリンの音域（G3〜）へ移し、チェロの指番号・弦・ポジションを外す。
+// 移す幅は小節ごとに 0・1・2 オクターブから選ぶ（低すぎる音・高すぎる音が少なく、途中で幅が変わらないほうがよい）。それでも G3 に届かない音だけ、もう1オクターブ上げる
+const VN_TOK = /\(\d(?::\d*)*|"[^"]*"|![^!\s]*!|\{[^}]*\}|\[[A-Za-z]:[^\]]*\]|((?:\[\||:?\|+[\]:|]*|::)(?:\s*\[?\d[\d,\-]*)?)|(\[(?=[A-Ga-g^_=!"])[^\]|]*\])|([_^=]*)([A-Ga-g])([,']*)|[^]/g;
+const VN_DROP = /^!(?:[0-5]|open|thumb)!$|^"[_^<>@]?(?:[ACDG]線|(?:\d½?ポジ|高いポジ|ハーフ|親指|拡張|低い\d)+|harm\.|チェロ|♮)"$/;
+const VN_OPEN = [55, 62, 69, 76];
+function violinAbc(abc) {
+  const ls = abc.split("\n"), nb = ls.findIndex(l => !/^(?:[A-Za-z]:|%)/.test(l));
+  const noClef = k => k.replace(/\s*clef=\S+/, "");
+  const head = ls.slice(0, nb).filter(l => !/^(?:V:|%%score)/.test(l)).map(l => l.startsWith("K:") ? noClef(l) + " clef=treble" : l);
+  let body = ls.slice(nb); const v1 = body.filter(l => /^\[V:\s*1[^\]]*\]/.test(l)); if (v1.length) body = v1.map(l => l.replace(/^\[V:[^\]]*\]\s*/, ""));   // 2段の曲は上の段（旋律）から作る
+  body = body.map(l => /^[A-Za-z]:/.test(l) ? "[" + l.trim() + "]" : l).join("\n").replace(/&[^|]*/g, "");
+  // 調号と、小節の中で続く臨時記号
+  const STEP = "CDEFGAB", SHARP = "FCGDAEB", fifths = k => { const m = k.match(/([A-G])([b#]?)\s*(m(?!aj|ix))?/); return m ? { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 }[m[1]] + (m[2] === "#" ? 7 : m[2] === "b" ? -7 : 0) - (m[3] ? 3 : 0) : 0; };
+  let key = {}, held = {}; const setKey = k => { const n = fifths(k); key = {}; for (let i = 0; i < Math.abs(n); i++) key[n > 0 ? SHARP[i] : SHARP[6 - i]] = Math.sign(n); };
+  setKey((head.find(l => l.startsWith("K:")) || "K:C").slice(2));
+  const read = (acc, l, o) => {
+    const L = l.toUpperCase(), oct = (l === L ? 0 : 1) + (o.match(/'/g) || []).length - (o.match(/,/g) || []).length;
+    if (acc) held[L + oct] = [...acc].reduce((n, c) => n + (c === "^" ? 1 : c === "_" ? -1 : 0), 0);
+    return { acc, L, oct, m: 60 + 12 * oct + NATURAL[STEP.indexOf(L)] + (held[L + oct] ?? key[L] ?? 0) };
+  };
+  const inner = t => [...t.matchAll(/"[^"]*"|![^!\s]*!|([_^=]*)([A-Ga-g])([,']*)|[^]/g)].map(m => m[2] ? read(m[1], m[2], m[3]) : VN_DROP.test(m[0]) ? "" : m[0]);
+  const bars = [{ toks: [], notes: [], tie: false, slur: 0 }]; let full = false, tie = false, slur = 0;
+  for (const m of body.matchAll(VN_TOK)) {
+    let b = bars[bars.length - 1], x = m[0];
+    if (VN_DROP.test(x)) continue;
+    if (/^\[K:/.test(x)) { const k = noClef(x.slice(3, -1)).trim(); if (!k) continue; if (/^[A-G]/.test(k)) setKey(k); x = "[K:" + k + "]"; }
+    if (m[1]) { b.toks.push(x); held = {}; if (full) { bars.push({ toks: [], notes: [], tie, slur }); full = false; } continue; }
+    if (m[4]) { const n = read(m[3], m[4], m[5]); b.toks.push(n); b.notes.push(n); full = true; tie = false; continue; }
+    if (m[2] || x[0] === "{") { const c = inner(x); c.forEach((n, i) => { if (n.L) { n.tail = ""; for (let j = i + 1; j < c.length && !c[j].L; j++) if (/^[\d\/-]$/.test(c[j])) n.tail += c[j]; } }); b.toks.push({ list: c, chord: !!m[2] }); b.notes.push(...c.filter(n => n.L)); if (m[2]) { full = true; tie = /-\]?$/.test(x); } continue; }
+    if (/^[zxZ]$/.test(x)) { full = true; tie = false; }
+    if (x === "-") tie = true; else if (x === "(") slur++; else if (x === ")") slur = Math.max(0, slur - 1);
+    b.toks.push(x);
+  }
+  // 小節ごとの移す幅（オクターブ）を、曲全体で合わせて決める
+  const cost = (b, k) => b.notes.reduce((n, { m }) => { const v = m + 12 * k; return n + (k === 0 ? 1.2 : k === 2 ? 0.15 : 0) + (v < 55 ? 6 : v <= 83 ? 0 : v <= 88 ? 0.4 : v <= 93 ? 2 : v <= 98 ? 6 : 30); }, 0);
+  let best = [0, 1, 2].map(k => ({ c: cost(bars[0], k), path: [k] }));
+  for (const b of bars.slice(1)) best = [0, 1, 2].map(k => { const from = best.map((p, j) => p.c + (j === k ? 0 : b.tie ? 1e4 : b.slur ? 12 : 4)), j = from.indexOf(Math.min(...from)); return { c: from[j] + cost(b, k), path: [...best[j].path, k] }; });
+  const path = best.reduce((a, b) => b.c < a.c ? b : a).path;
+  const up = (n, k) => { let o = n.oct + k, m = n.m + 12 * k; while (m < 55) { m += 12; o++; } while (m > 100) { m -= 12; o--; } return { ...n, oct: o, m }; };
+  const out = n => n.acc + (n.oct >= 1 ? n.L.toLowerCase() + "'".repeat(n.oct - 1) : n.L + ",".repeat(-n.oct));
+  // 重音は、隣り合う弦に1音ずつ置けて手の届くものだけ残し、届かなければ下の音から外す
+  const grip = ms => { for (let s = 0; s + ms.length <= 4; s++) { const f = ms.map((m, i) => m - VN_OPEN[s + i]); if (f.every(x => x >= 0 && x <= 12) && Math.max(...f) - Math.min(...f.filter(x => x > 0), 99) <= 6) return true; } return ms.length < 2; };
+  const text = bars.map((b, i) => b.toks.map(x => {
+    if (typeof x === "string") return x;
+    if (x.L) return out(up(x, path[i]));
+    let ns = x.list.filter(n => n.L).map(n => up(n, path[i]));
+    if (!x.chord) { let j = 0; return x.list.map(n => n.L ? out(ns[j++]) : n).join(""); }
+    ns = ns.sort((a, c) => a.m - c.m).filter((n, j, a) => !j || n.m !== a[j - 1].m); while (!grip(ns.map(n => n.m))) ns.shift();
+    const deco = x.list.filter(n => !n.L && /^["!]/.test(n)).join("");
+    return deco + (ns.length > 1 ? "[" + ns.map(n => out(n) + n.tail).join("") + "]" : out(ns[0]) + ns[0].tail);
+  }).join("")).join("");
+  return { abc: [...head, text].join("\n"), body: text };
+}
+const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+// 曲ごとの楽譜（チェロ・バイオリン・ピアノ・両方）。もとの曲以外は、開いたときに初めて作る。
+// band: その曲で鳴らせるパート。どの楽譜を開いていても、鳴らす・鳴らさないと音量は同じものを使う
+const VN_TIP = "チェロと同じ調・同じ小節・同じリズムで、音の高さだけをバイオリンの音域に移した楽譜。チェロとはオクターブで重なります。指番号は付けていません。";
+SONGS.filter(s => !s.hidden && (!s.viewOf || s.viewOf === s.id)).forEach(s => {
+  const duo = DUO.has(s.id), two = /^V:2/m.test(s.abc), real = duo ? [] : (s.others || []).filter(o => o.inst === "violin"), src = s.abc;
+  const cello = { name: real.length || (s.others && !duo) ? "チェロ（自分）" : "チェロ", short: "チェロ", inst: "cello", keys: ["vc"], abc: src, vol: duo ? 85 : s.others ? 60 : 100 };
+  const made = { name: "バイオリン", short: "バイオリン", inst: "violin", keys: ["vn"], make: () => violinAbc(src).abc, vol: 80, off: true };
+  const voice = n => [...src.split("\n").filter(l => !/^(?:\[V:|V:|%%score)/.test(l)).map(l => l.startsWith("K:") ? l + " clef=bass" : l), ...src.split("\n").filter(l => l.startsWith("[V:" + n)).map(l => l.replace(/^\[V:[^\]]*\]\s*/, ""))].join("\n");
+  const band = duo ? [cello, { name: "ピアノ", short: "ピアノ", inst: "piano", keys: ["rh", "lh"], vol: 75 }, made]
+    : two ? [{ ...cello, abc: voice(1) }, { name: (src.match(/^V:2[^\n]*name="([^"]+)"/m) || [, "伴奏"])[1], short: "伴奏", inst: "cello", abc: voice(2), vol: 70 }, made]
+    : [cello, ...(s.others || []).map(o => ({ ...o, vol: 80 })), ...(real.length ? [] : [made])];
+  Object.assign(s, { viewOf: s.id, view: "チェロ", vord: 0, main: [0], band: two ? null : band });
+  if (duo) SONGS.filter(x => x.viewOf === s.id && x !== s).forEach(x => Object.assign(x, { band, vord: x.view === "ピアノ" ? 2 : 3, main: x.view === "ピアノ" ? [1] : [0, 1] }));
+  const add = (o, i, view, make, tip) => SONGS.push({ ...s, id: s.id + "-vn" + (i || ""), view, vord: 1 + i / 10, band, main: [band.indexOf(o)], insts: ["violin"], celloStaff: undefined, split: undefined, warn: undefined, tip, abc: "", make, group: s.group, version: s.version });
+  if (!real.length) add(made, 0, "バイオリン", made.make, VN_TIP);
+  else band.filter(o => o.inst === "violin").forEach((o, i) => add(o, i + 1, real.length === 1 ? "バイオリン" : o.name.replace(/^第(\d)ヴァイオリン$/, "バイオリン$1").replace("ヴァイオリン", ""), () => o.abc, s.tip));
+});
+const viewsOf = s => SONGS.filter(x => x.viewOf === s.viewOf).sort((a, b) => a.vord - b.vord);
 
 // どの曲も「1段＝4小節」にそろえる（2026-11-15 本人「4段と2段が混ざると見にくい。4小節一定で」）。
 // 描く前に楽譜の文字の改行を4小節ごとに付け直す。弱起の小節は最初の段に足す。声部が2つある曲は声部ごとに区切ってから交互に並べ直す
@@ -3777,9 +3868,10 @@ function addBowing(abc, only) {   // only: 弓を付ける段（チェロ＋ピ�
 function renderNamed(box, abc, opts, only) {
   abc = addBowing("%%barnumbers 1\n%%partsbox true\n" + abc, only);
   // ピアノの入った楽譜は、段が3つ並ぶので間を詰める（音や記号がぶつかる所は abcjs が中身の高さまで広げる）
+  const paper = !!opts.paper;   // 紙（PDF）では段の間を詰める。ドレミを出していないときは、ドレミの分の広げ直しもしない
   const duo = only != null; let sys = duo ? 34 : 46, inner = only === -1 ? 26 : duo ? 14 : 36;
-  let tune = ABCJS.renderAbc(box, "X:1\n" + (duo ? "%%staffsep " + sys + "\n%%sysstaffsep " + inner + "\n" : "") + abc, opts)[0];
-  let need = addNoteNames(box, tune, only);
+  let tune = ABCJS.renderAbc(box, "X:1\n" + (duo || paper ? "%%staffsep " + sys + "\n%%sysstaffsep " + inner + "\n" : "") + abc, opts)[0];
+  let need = addNoteNames(box, tune, only); if (paper && namesMode !== "doremi") need = null;
   for (let i = 0; i < 4 && need && (need.in > 0 || need.sys > 0); i++) {
     // 広げすぎて1ページの段が減りすぎないように、上限を既定＋60pt にする
     if (need.sys > 0) sys = Math.min(106, sys + Math.ceil(need.sys * 0.75) + 2);
@@ -3802,7 +3894,9 @@ function skinBows(box) {
     const b = p.getBBox(); if (!b.width) return;
     const g = BOW_GLYPH[p.getAttribute("data-name") === "scripts.downbow" ? "down" : "up"];
     const k = b.height / g.h * (g === BOW_GLYPH.down ? 0.9 : 1);   // abcjs の記号と同じ高さ（ダウンは少し小さく、太い横線が重く見えないように）
-    const x = b.x + b.width / 2 - g.w * k / 2, y = b.y + b.height;
+    // 五線より上の高い音では、abcjs の印が音符の玉に重なる。玉の上まで持ち上げる
+    const own = p.closest(".abcjs-note"), tops = own ? [...own.querySelectorAll(".abcjs-notehead")].map(n => n.getBBox().y) : [];
+    const x = b.x + b.width / 2 - g.w * k / 2, y = Math.min(b.y + b.height, ...tops.map(v => v - 3));
     const np = document.createElementNS("http://www.w3.org/2000/svg", "path");
     np.setAttribute("d", g.d); np.setAttribute("transform", `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${k.toFixed(4)})`);
     np.setAttribute("class", "bow-mark"); np.setAttribute("fill", "#ebe7dc"); np.setAttribute("aria-hidden", "true");
@@ -3923,7 +4017,7 @@ const Stand = (() => {
     });
     // チェロとピアノの3段組は背が高く、1ページに1段しか入らないので、2段入る大きさまで縮める（6割まで。指番号が読める限度）
     const pair = Math.max(0, ...lines.map((ln, i) => i ? ln.b - lines[i - 1].a + 8 : 0)), fit = pair > room ? room / pair : 1;
-    const zoom = song.viewOf && lines.length > 1 && !lines.some((ln, i) => i > 1 && ln.b - lines[i - 2].a + 8 <= room) && fit >= 0.6 ? fit : 1;
+    const zoom = DUO.has(song.viewOf) && lines.length > 1 && !lines.some((ln, i) => i > 1 && ln.b - lines[i - 2].a + 8 <= room) && fit >= 0.6 ? fit : 1;
     copies.forEach(c => { c.zoom = zoom; });
     if (zoom < 1) room = room / zoom;
     pages = [];
@@ -4021,6 +4115,133 @@ const Stand = (() => {
   }
   return { open };
 })();
+// ── 紙の楽譜（2026-12-28 本人「書き出し機能が欲しい。ほかの人に PDF とかで、画面共有するための機能」）──
+// 白い紙（A4）に黒で描き、画面にそのまま並べる（見せる）。「送る」で端末の共有（AirDrop・LINE・メール・ファイル）へ PDF を渡す。
+// PDF は、300dpi の白黒の絵を1ページずつ入れたもの。外の部品もサーバーも使わず、この端末の中だけで作る
+const Paper = (() => {
+  const W = 2480, H = 3508, MX = 140, TOP = 130, BOT = 150, TITLE = 250;
+  let el, title, pick, send, save, area, song = null, job = 0, file = null, urls = [], back = null;
+  const picked = new Set();
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function build() {
+    el = document.createElement("div"); el.className = "paper"; el.hidden = true; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
+    const bar = document.createElement("div"); bar.className = "paper-bar", title = document.createElement("p"); title.className = "stand-title";
+    pick = document.createElement("span"); pick.className = "pick"; pick.setAttribute("role", "group"); pick.setAttribute("aria-label", "入れる楽譜");
+    const mk = (txt, cls, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = txt; b.className = cls; b.addEventListener("click", f); return b; };
+    send = mk("送る", "go", async () => { if (!file) return; try { await navigator.share({ files: [file], title: file.name.replace(/\.pdf$/, "") }); } catch (e) { if (e.name !== "AbortError") { console.warn("送れませんでした", e); send.textContent = "送れません"; save.hidden = false; } } });
+    save = mk("保存", "go", () => { if (!file) return; const a = document.createElement("a"), u = URL.createObjectURL(file); a.href = u; a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); });
+    const x = mk("×", "x", shut); x.setAttribute("aria-label", "閉じる");
+    bar.append(title, pick, send, save, x); area = document.createElement("div"); area.className = "paper-pages"; el.append(bar, area); document.body.append(el);
+    document.addEventListener("keydown", e => { if (song && e.key === "Escape") shut(); });
+  }
+  const clean = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; area.innerHTML = ""; file = null; send.disabled = save.disabled = true; };
+  function shut() { job++; song = null; clean(); el.hidden = true; document.documentElement.style.overflow = ""; if (back) back.focus({ preventScroll: true }); }
+  // 楽譜を画面の外で描き、段（行）ごとの上下の位置を測る。紙では1段4小節。音が多くて紙の幅に収まらない曲は2小節
+  function engrave(s, per = 4) {
+    if (s.make) { s.abc = s.make(); s.make = null; }
+    const box = document.createElement("div"); box.style.cssText = "position:fixed;left:-3000px;top:0;width:760px;visibility:hidden"; document.body.append(box);
+    try {
+      renderNamed(box, hairpinsByLine(fourBars(s.abc0 || s.abc, per)), { responsive: "resize", add_classes: true, paddingtop: 4, paddingbottom: 4, paddingleft: 2, paddingright: 2, staffwidth: 740, paper: true, foregroundColor: "#ebe7dc" }, s.celloStaff);
+      markNotes(box);
+      if (per > 2 && Number(box.querySelector("svg").getAttribute("viewBox").split(/\s+/)[2]) > 765) return engrave(s, 2);
+      const svg = box.querySelector("svg"), vb = svg.getAttribute("viewBox").split(/\s+/).map(Number), r0 = svg.getBoundingClientRect(), k = vb[2] / r0.width, at = new Map();
+      svg.querySelectorAll("[class*='abcjs-l']").forEach(n => {
+        const c = [...n.classList].find(x => /^abcjs-l\d+$/.test(x)); if (!c || n.parentElement.closest("[class*='abcjs-l']")) return;
+        const ln = Number(c.slice(7)), r = n.getBoundingClientRect(); n.setAttribute("data-ln", ln); if (!r.width && !r.height) return;
+        const a = at.get(ln) || { ln, a: Infinity, b: -Infinity }; a.a = Math.min(a.a, (r.top - r0.top) * k); a.b = Math.max(a.b, (r.bottom - r0.top) * k); at.set(ln, a);
+      });
+      return { svg: svg.cloneNode(true), w: vb[2], lines: [...at.values()].sort((a, b) => a.ln - b.ln) };
+    } finally { box.remove(); }
+  }
+  function css() {
+    const d = namesMode === "doremi";
+    return ".abcjs-bar-number.mid{display:none}.abcjs-bar-number{font-style:italic}.fg{font-weight:700}text.doremi{font:700 12px 'Hiragino Sans',sans-serif;" + (d ? "" : "display:none") + "}tspan.doremi-acc{font-size:9px}"
+      + (d ? ".abcjs-annotation.fg,.abcjs-annotation.st,.abcjs-annotation.ps{display:none}.abcjs-dynamics{transform:translateY(var(--dy,0px))}" : (namesMode === "none" ? ".fg{display:none}" : "") + (shown.st ? "" : ".st{display:none}") + (shown.ps ? "" : ".ps{display:none}"));
+  }
+  const picture = src => new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ng(new Error("楽譜を絵にできませんでした")); im.src = src; });
+  // 1つの楽譜を紙に割り付け、1ページずつ描いて渡す
+  async function* sheets(s, head) {
+    const { svg, w, lines } = engrave(s), z = (W - MX * 2) / w, pages = [];
+    lines.forEach((l, i) => {
+      const p = pages[pages.length - 1], room = (H - TOP - BOT - (pages.length < 2 ? TITLE : 0)) / z;
+      if (p && l.b + 4 - p.y <= room) { p.to = l.ln; p.end = l.b + 4; } else pages.push({ from: l.ln, to: l.ln, y: i ? Math.max(0, l.a - 4) : 0, end: l.b + 4 });
+    });
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true });
+    for (let i = 0; i < pages.length; i++) {
+      const p = pages[i], c = svg.cloneNode(true), top = TOP + (i ? 0 : TITLE), room = H - top - BOT, h = p.end - p.y;
+      c.querySelectorAll("[data-ln]").forEach(n => { const k = +n.dataset.ln; if (k < p.from || k > p.to) n.remove(); });
+      const fit = Math.min(1, room / (h * z)), pw = Math.round(w * z * fit), ph = Math.round(h * z * fit);   // 1段が紙より高いときだけ縮める
+      c.removeAttribute("style"); c.setAttribute("width", pw); c.setAttribute("height", ph); c.setAttribute("viewBox", `0 ${p.y} ${w} ${h}`); c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      const st = document.createElementNS("http://www.w3.org/2000/svg", "style"); st.textContent = css(); c.prepend(st);
+      const im = await picture("data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(c).replace(/#ebe7dc/gi, "#000000")));
+      g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.fillStyle = "#000"; g.textBaseline = "alphabetic";
+      if (!i) {
+        const m = s.title.match(/^(.+?)\s*(（.+）)$/), big = m ? m[1] : s.title, F = '"Hiragino Mincho ProN", "Yu Mincho", serif'; let fs = 84;
+        g.textAlign = "center"; do g.font = `600 ${fs}px ${F}`; while (g.measureText(big).width > W - MX * 2 && (fs -= 4) > 30);
+        g.fillText(big, W / 2, TOP + 84);
+        if (m) { g.font = `400 42px ${F}`; g.fillText(m[2], W / 2, TOP + 150); }
+        g.textAlign = "left"; g.font = `600 48px ${F}`; g.fillText(head, MX, TOP + 200);
+      }
+      g.drawImage(im, Math.round((W - pw) / 2), top, pw, ph);
+      if (pages.length > 1) { g.textAlign = "center"; g.font = '400 36px "Times New Roman", serif'; g.fillText((i + 1) + " / " + pages.length, W / 2, H - 70); }
+      yield cv;
+    }
+  }
+  // 白黒16段階にして縮める（縮める機能が無い古い端末は JPEG）
+  async function pack(cv) {
+    if (!window.CompressionStream) { const b = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.92)); return { data: new Uint8Array(await b.arrayBuffer()), dict: "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode" }; }
+    const d = cv.getContext("2d").getImageData(0, 0, W, H).data, q = new Uint8Array(W / 2 * H);
+    for (let i = 0, j = 0; j < q.length; i += 8, j++) q[j] = (Math.round(d[i] / 17) << 4) | Math.round(d[i + 4] / 17);
+    const z = new Response(new Blob([q]).stream().pipeThrough(new CompressionStream("deflate")));
+    return { data: new Uint8Array(await z.arrayBuffer()), dict: "/ColorSpace /DeviceGray /BitsPerComponent 4 /Filter /FlateDecode" };
+  }
+  function pdf(pages, name) {
+    const out = [], at = []; let n = 0; const enc = new TextEncoder(), put = x => { const b = typeof x === "string" ? enc.encode(x) : x; out.push(b); n += b.length; };
+    const obj = (i, ...x) => { at[i] = n; put(i + " 0 obj\n"); x.forEach(put); put("\nendobj\n"); };
+    const u16 = "FEFF" + [...Array(name.length).keys()].map(i => name.charCodeAt(i).toString(16).padStart(4, "0")).join("").toUpperCase(), body = "q 595.28 0 0 841.89 0 0 cm /I Do Q";
+    put("%PDF-1.4\n%"); put(new Uint8Array([226, 227, 207, 211, 10]));
+    obj(1, "<< /Type /Catalog /Pages 2 0 R >>"); obj(2, `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => 4 + i * 3 + " 0 R").join(" ")}] >>`); obj(3, `<< /Title <${u16}> >>`);
+    pages.forEach((p, i) => {
+      const k = 4 + i * 3;
+      obj(k, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /I ${k + 2} 0 R >> >> /Contents ${k + 1} 0 R >>`);
+      obj(k + 1, `<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+      obj(k + 2, `<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} ${p.dict} /Length ${p.data.length} >>\nstream\n`, p.data, "\nendstream");
+    });
+    const x = n, all = at.length; put(`xref\n0 ${all}\n0000000000 65535 f \n` + at.slice(1).map(v => String(v).padStart(10, "0") + " 00000 n \n").join("") + `trailer\n<< /Size ${all} /Root 1 0 R /Info 3 0 R >>\nstartxref\n${x}\n%%EOF\n`);
+    return new Blob(out, { type: "application/pdf" });
+  }
+  async function make() {
+    const my = ++job, list = viewsOf(song).filter(v => picked.has(v.id)), name = song.title.replace(/[（(].*$/, "").trim() + "_" + list.map(v => label(v)).join("・"), done = [];
+    clean(); if (!list.length) return;
+    send.textContent = save.textContent = "…";
+    const half = document.createElement("canvas"); half.width = W / 2; half.height = H / 2;
+    try {
+      for (const v of list) for await (const cv of sheets(v, label(v))) {
+        if (my !== job) return;
+        const hg = half.getContext("2d"); hg.imageSmoothingQuality = "high"; hg.drawImage(cv, 0, 0, half.width, half.height);
+        const data = await pack(cv), b = await new Promise(r => half.toBlob(r, "image/png")); if (my !== job) return;
+        const im = document.createElement("img"), u = URL.createObjectURL(b); urls.push(u); im.src = u; im.alt = label(v) + "の楽譜"; await im.decode().catch(() => {}); if (my !== job) return; area.append(im); done.push(data);
+        await new Promise(r => setTimeout(r));   // 画面が固まらないように、1ページごとに手を離す
+      }
+      if (my !== job) return;
+      file = new File([pdf(done, name)], name.replace(/[\/\\:*?"<>|]/g, " ") + ".pdf", { type: "application/pdf" });
+      const can = !!(navigator.canShare && navigator.canShare({ files: [file] })); send.hidden = !can; save.hidden = can && ios;
+      send.textContent = "送る"; save.textContent = "保存"; send.disabled = save.disabled = false;
+    } catch (e) { console.error("PDF を作れませんでした", e); if (my === job) send.textContent = save.textContent = "作れません"; }
+  }
+  const label = v => v.view === "両方" ? "チェロ＋ピアノ" : v.split || /^V:2/m.test(v.abc) ? "スコア" : v.view;
+  function open(s) {
+    if (!el) build();
+    song = s; back = document.activeElement; title.textContent = s.title; picked.clear(); picked.add(s.id); el.hidden = false; document.documentElement.style.overflow = "hidden"; area.scrollTop = 0;
+    pick.innerHTML = "";
+    viewsOf(s).forEach(v => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = label(v); b.setAttribute("aria-pressed", String(picked.has(v.id)));
+      b.addEventListener("click", () => { picked.has(v.id) ? picked.delete(v.id) : picked.add(v.id); b.setAttribute("aria-pressed", String(picked.has(v.id))); make(); }); pick.append(b);
+    });
+    make();
+  }
+  return { open, _file: () => file };
+})();
 // 再生中に自分で画面を動かしたら、追いかけるのをやめる（2026-12-25 本人「スクロールして移動しようとしたときは邪魔しないように」）。
 // 光るのは続く。「♪ 演奏の場所へ」か、鳴らし直しで、また追いかける
 let followOn = true;
@@ -4074,18 +4295,19 @@ setTimeout(() => { if (window.CelloVoice) CelloVoice.load(); }, 1500);   // 曲�
 async function playSong(song, btn, opts) {
   stopAll();
   let seq;
-  try { seq = song.viewOf ? duoSeq(song) : song.tune.setUpAudio({}); } catch (e) { console.warn(song.id, e); btn.disabled = true; btn.textContent = "音を出せません"; return; }
+  try { seq = DUO.has(song.viewOf) ? duoSeq(song) : song.tune.setUpAudio({}); } catch (e) { console.warn(song.id, e); btn.disabled = true; btn.textContent = "音を出せません"; return; }
   try { liveCtx(); soundSession(true); }
   catch (e) { btn.disabled = true; btn.textContent = "音を出せません"; return; }
   const my = ++playSeq, midis = [], pianoMidis = [];
   // チェロ＋ピアノの楽譜は、音がどの段にあるかで楽器を決める
-  const instOf = ev => song.insts ? song.insts[ev.staff] : "cello";
-  (seq.tracks || []).forEach(track => track.forEach(ev => { if (ev.cmd === "note" && ev.pitch != null) (instOf(ev) === "piano" ? pianoMidis : midis).push(ev.pitch); }));
+  const instOf = ev => song.insts ? song.insts[ev.staff || 0] : "cello", violinMidis = [];
+  (seq.tracks || []).forEach(track => track.forEach(ev => { if (ev.cmd === "note" && ev.pitch != null) ({ piano: pianoMidis, violin: violinMidis }[instOf(ev)] || midis).push(ev.pitch); }));
   let giveUp = performance.now() + CELLO_WAIT;
   const within = p => Promise.race([Promise.resolve(p).catch(e => { console.warn("録音を用意できませんでした", e); return false; }), new Promise(r => setTimeout(() => r(false), Math.max(0, giveUp - performance.now())))]);
   btn.textContent = "読み込み中…";
   if (window.CelloVoice) {
-    const got = !midis.length || await within(CelloVoice.prepare(ctx, midis)) || await within(CelloVoice.prepare(ctx, midis));   // 1回だけ取り直す
+    const load = () => violinMidis.length ? StringVoice.prepare(ctx, "violin", violinMidis) : CelloVoice.prepare(ctx, midis);
+    const got = !(midis.length || violinMidis.length) || await within(load()) || await within(load());   // 1回だけ取り直す
     if (my !== playSeq) { if (!playing) btn.textContent = "▶ 鳴らす"; return; }   // 読み込み中に止められた
     if (!got) { btn.textContent = "▶ もう一度（音を読み込めません）"; return; }
     giveUp = performance.now() + LOAD_WAIT;
@@ -4101,7 +4323,7 @@ async function playSong(song, btn, opts) {
   const extra = [];
   for (const o of (opts.others || [])) {
     if (!(o.vol > 0)) continue;
-    if (!o._tr) { try { const trs = song.viewOf ? (o.inst === "piano" ? ["rh", "lh"] : ["vc"]).map(p => duoEvents(song, p).ev) : ABCJS.parseOnly("X:1\n" + o.abc)[0].setUpAudio({}).tracks; o._tr = (song.viewOf ? trs.flat() : trs[0]).filter(e => e.cmd === "note" && e.pitch != null); } catch (e) { console.warn(o.name + " を読めませんでした", e); o._tr = []; } }
+    if (!o._tr) { try { o._tr = (DUO.has(song.viewOf) ? o.keys.flatMap(k => duoEvents(song, k).ev) : ABCJS.parseOnly("X:1\n" + (o.abc || o.make()))[0].setUpAudio({}).tracks[0]).filter(e => e.cmd === "note" && e.pitch != null); } catch (e) { console.warn(o.name + " を読めませんでした", e); o._tr = []; } }
     const str = !!window.StringVoice && (o.inst === "violin" || o.inst === "viola");
     if (str) await within(StringVoice.prepare(ctx, o.inst, o._tr.map(e => e.pitch)));
     if ((o.inst === "cello" || o.inst === "contrabass") && window.CelloVoice) await within(CelloVoice.prepare(ctx, o._tr.map(e => e.pitch - (o.inst === "contrabass" ? 12 : 0))));
@@ -4127,7 +4349,7 @@ async function playSong(song, btn, opts) {
     if (ev.start < from - 1e-6) return;
     if (ev.startChar != null) hits.push({ s: t0 + ev.start * whole, e: t0 + ev.start * whole + d * 0.92, c: ev.startChar });
     if (v <= 0) return;
-    queue.push({ t: t0 + ev.start * whole, make: t => (inst === "piano" ? window.PianoVoice && PianoVoice.note(ctx, ev.pitch, t, d, { gain: PIANO_GAIN * v }) : window.CelloVoice && CelloVoice.note(ctx, ev.pitch, t, d, { gain: 1.4 * v })) || null });
+    queue.push({ t: t0 + ev.start * whole, make: t => (inst === "piano" ? window.PianoVoice && PianoVoice.note(ctx, ev.pitch, t, d, { gain: PIANO_GAIN * v }) : inst === "violin" ? StringVoice.note(ctx, "violin", ev.pitch, t, d, { gain: 0.9 * v }) : window.CelloVoice && CelloVoice.note(ctx, ev.pitch, t, d, { gain: 1.4 * v })) || null });
   }); });
   extra.forEach(x => x.tr.forEach(ev => {
     end = Math.max(end, ev.start + ev.duration);
@@ -4344,8 +4566,10 @@ function setupInk(id, sheet, pen, tools, memo) {
 
 const ok = !!window.ABCJS;
 if (!ok) $("fallback").hidden = false;
-SONGS.forEach(s => {
-  if (s.hidden) return;
+// 曲の画面を1つ作る。はじめは、もとの曲だけ。バイオリン・ピアノ・両方の楽譜は、切り替えたとき（openSong）に作る
+const BANDS = new Map();   // もとの曲の id → 鳴らす・鳴らさないと音量（どの楽譜でも同じものを使う）
+function buildSong(s) {
+  if (s.make) { s.abc = s.make(); s.make = null; }
   const sec = document.createElement("details"); sec.className = "song"; sec.id = s.id;
   const head = document.createElement("summary"); head.className = "song-head";
   const body = document.createElement("div"); body.className = "song-body";
@@ -4368,19 +4592,21 @@ SONGS.forEach(s => {
     });
     body.append(vs);
   }
-  // チェロ＋ピアノの曲: 左で見る楽譜、右で鳴らすパートを選ぶ
-  const duo = s.viewOf ? DUO.get(s.viewOf) : null, partBtns = [];
-  if (duo) {
+  // 左で見る楽譜、右で鳴らすパートを選ぶ。右端の PDF は、ほかの人に渡す・画面で見せるための白い紙の楽譜
+  const duo = DUO.get(s.viewOf) || null, partBtns = [];
+  {
     const row = document.createElement("div"); row.className = "duo";
     const seg = label => { const g = document.createElement("span"); g.className = "names-sw"; g.setAttribute("role", "group"); g.setAttribute("aria-label", label); return g; };
     const see = seg("見る楽譜"), hear = seg("鳴らすパート");
-    SONGS.filter(x => x.viewOf === s.viewOf).forEach(x => {
+    viewsOf(s).forEach(x => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = x.view; b.setAttribute("aria-pressed", String(x.id === s.id));
       b.addEventListener("click", () => { if (x.id === s.id) return; const y = sec.getBoundingClientRect().top; openSong("#" + x.id, y); try { history.replaceState(null, "", "#" + x.id); } catch (e) { /* 開くだけはする */ } });
       see.append(b);
     });
-    ["チェロ", "ピアノ"].forEach((nm, i) => { const b = document.createElement("button"); b.type = "button"; b.textContent = "♪ " + nm; b.title = nm + "を鳴らす"; b.setAttribute("aria-label", nm + "を鳴らす"); hear.append(b); partBtns[i] = b; });
-    row.append(see, hear); body.append(row);
+    if (s.band && s.band.length < 4) s.band.map((o, i) => [o, i]).sort((x, y) => "チバピ伴".indexOf(x[0].short ? x[0].short[0] : "伴") - "チバピ伴".indexOf(y[0].short ? y[0].short[0] : "伴")).forEach(([o, i]) => { const nm = o.short || o.name, b = document.createElement("button"); b.type = "button"; b.textContent = "♪ " + nm; b.title = nm + "を鳴らす"; b.setAttribute("aria-label", nm + "を鳴らす"); hear.append(b); partBtns[i] = b; });
+    const pdf = document.createElement("button"); pdf.type = "button"; pdf.className = "pdf"; pdf.textContent = "PDF"; pdf.setAttribute("aria-label", "PDF にして送る・見せる");
+    pdf.addEventListener("click", () => Paper.open(s));
+    row.append(see); if (partBtns.length) row.append(hear); row.append(pdf); body.append(row);
   }
   // 解説（弾き方の注意・拍子・出典）は曲のいちばん下にたたんでおく
   const notes = document.createElement("details"); notes.className = "notes";
@@ -4421,21 +4647,25 @@ SONGS.forEach(s => {
     });
   }
   // 読み込んだ合奏の曲: 自分のチェロとほかのパートを、それぞれ鳴らす・鳴らさないと音量で選ぶ（曲ごとにこの端末に覚える）
-  const OKEY = "score-mixo:" + (s.viewOf || s.id);
-  let syncMix = null;
-  let mixo = null;
-  if (duo || (s.others && s.others.length)) {
-    try { mixo = JSON.parse(localStorage.getItem(OKEY)); } catch { mixo = null; }
-    const pn = duo ? ["チェロ", "ピアノ"] : ["チェロ（自分）"].concat(s.others.map(o => o.name));
-    if (!Array.isArray(mixo) || mixo.length !== pn.length) mixo = pn.map((_, i) => ({ on: true, vol: duo ? (i ? 75 : 85) : i ? 80 : 60 }));
-    if (duo) mixo = duo.mixo = duo.mixo || mixo;   // 3枚で同じものを使う
+  const two = s.band && /^V:2/m.test((SONGS.find(x => x.id === s.viewOf) || s).abc);
+  const OKEY = "score-mixo:" + s.viewOf + (two ? ":vn" : "");
+  let syncMix = null, mixo = null, band = null;
+  if (s.band) {
+    band = BANDS.get(s.viewOf);
+    if (!band) {
+      let old = null; try { old = JSON.parse(localStorage.getItem(OKEY)); } catch { old = null; }
+      if (!Array.isArray(old) || old.length > s.band.length) old = [];
+      BANDS.set(s.viewOf, band = { mix: s.band.map((o, i) => old[i] || { on: !o.off, vol: o.vol }), auto: null });
+    }
+    mixo = band.mix;
+    const pn = s.band.map(o => o.name);
     const syncs = []; syncMix = () => syncs.forEach(f => f());
     pn.forEach((nm, i) => {
       const row = document.createElement("div"); row.className = "mix-row";
       const lab = document.createElement("label"); const on = document.createElement("input"); on.type = "checkbox"; on.checked = mixo[i].on;
       lab.append(on, nm + "を鳴らす");
       const vol = document.createElement("input"); vol.type = "range"; vol.min = "0"; vol.max = "100"; vol.step = "5"; vol.value = String(mixo[i].vol); vol.setAttribute("aria-label", nm + "の音量");
-      const save = () => { mixo[i] = { on: on.checked, vol: Number(vol.value) }; vol.disabled = !on.checked; try { localStorage.setItem(OKEY, JSON.stringify(mixo)); } catch {} if (syncMix) syncMix(); };
+      const save = () => { mixo[i] = { on: on.checked, vol: Number(vol.value) }; vol.disabled = !on.checked; if (band.auto === i) band.auto = null; try { localStorage.setItem(OKEY, JSON.stringify(mixo.map((m, k) => k === band.auto ? { ...m, on: false } : m))); } catch {} if (syncMix) syncMix(); };
       syncs.push(() => { on.checked = mixo[i].on; vol.value = String(mixo[i].vol); vol.disabled = !on.checked; if (partBtns[i]) partBtns[i].setAttribute("aria-pressed", String(on.checked)); });
       if (partBtns[i]) partBtns[i].addEventListener("click", () => on.click());
       on.addEventListener("change", () => { save(); restartIfPlaying(); }); vol.addEventListener("change", () => { save(); restartIfPlaying(); }); vol.disabled = !on.checked;
@@ -4505,7 +4735,7 @@ SONGS.forEach(s => {
     b.addEventListener("click", () => setNames(mode)); sw.append(b);
   });
   ctr.append(sw);
-  Object.entries(SHOW).forEach(([k, label]) => {
+  if (!(s.insts && s.insts[0] === "violin")) Object.entries(SHOW).forEach(([k, label]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "ghost bow-sw show-sw"; b.dataset.k = k; b.textContent = label; b.setAttribute("aria-pressed", String(shown[k]));
     b.addEventListener("click", () => setShown(k, !shown[k])); ctr.append(b);
   });
@@ -4551,7 +4781,7 @@ SONGS.forEach(s => {
     ink.attach();   // 楽譜を描いたあとに、透明な紙を重ねる
     if (s.tune) {
       s._bars = barsOf(s.tune);
-      const tl = s.viewOf ? duoOrder(s) : timingOrder(s.tune, s._bars.byChar); if (tl) s._bars.order = tl;
+      const tl = duo ? duoOrder(s) : timingOrder(s.tune, s._bars.byChar); if (tl) s._bars.order = tl;
       const nos = s._bars.order.map(b => b.no);
       barIn.min = String(Math.min(...nos)); barIn.max = String(Math.max(...nos));
       s._bars.marks.forEach(m => { const b = document.createElement("button"); b.type = "button"; b.className = "mk"; b.dataset.no = m.no; b.textContent = m.name; b.addEventListener("click", () => setStart({ no: m.no, k: 1 })); marksBox.append(b); });
@@ -4572,8 +4802,13 @@ SONGS.forEach(s => {
   sec.addEventListener("toggle", () => {
     if (sec.open) {
       prepare();
-      if (duo) {   // ほかの2枚で変えた音・速さ・始める小節に合わせる
-        syncMix(); loadBpm();
+      if (band) {   // 作ったバイオリンの音は、ふだんは切。バイオリンの楽譜を見ている間だけ入れ、戻ったら切る
+        const me = s.main[0];
+        if (band.auto != null && band.auto !== me) { mixo[band.auto].on = false; band.auto = null; }
+        if (s.band[me].off && !mixo[me].on) { mixo[me].on = true; band.auto = me; }
+      }
+      if (viewsOf(s).length > 1) {   // ほかの楽譜で変えた音・速さ・始める小節に合わせる
+        if (syncMix) syncMix(); loadBpm();
         let saved = null; try { saved = JSON.parse(localStorage.getItem(FROMKEY)); } catch (e) { /* はじめから */ }
         setStart(saved, true);
       }
@@ -4582,8 +4817,8 @@ SONGS.forEach(s => {
   });
   const PAN = { violin: -0.35, viola: 0.2 };
   const opts = () => ({ from: startAt(), bpm: Number(val.value), click: click.checked, loop: () => loop.checked,
-    mix: duo ? ((ti, inst) => { const m = mixo[inst === "piano" ? 1 : 0]; return m.on ? m.vol / 100 : 0; }) : mixo ? (() => mixo[0].on ? mixo[0].vol / 100 : 0) : (ti => (ti > 1 || !mix[ti]) ? 1 : (mix[ti].on ? mix[ti].vol / 100 : 0)),
-    others: duo ? s.others.map(o => { const m = mixo[o.inst === "piano" ? 1 : 0]; return Object.assign(o, { vol: m.on ? m.vol / 100 : 0, pan: 0 }); }) : mixo ? s.others.map((o, i) => Object.assign(o, { vol: mixo[i + 1].on ? mixo[i + 1].vol / 100 : 0, pan: o.pan != null ? o.pan : (PAN[o.inst] || 0) * (i % 2 ? 0.5 : 1) })) : [] });
+    mix: band ? ((ti, inst) => { const m = mixo[s.main.length > 1 && inst === "piano" ? s.main[1] : s.main[0]]; return m.on ? m.vol / 100 : 0; }) : (ti => (ti > 1 || !mix[ti]) ? 1 : (mix[ti].on ? mix[ti].vol / 100 : 0)),
+    others: band ? s.band.map((o, i) => s.main.includes(i) ? null : Object.assign(o, { vol: mixo[i].on ? mixo[i].vol / 100 : 0, pan: duo ? 0 : (PAN[o.inst] || 0) * (i % 2 ? 1 : 0.5) })).filter(Boolean) : [] });
   const restartIfPlaying = () => { if (playing && playing.btn === btn) playSong(s, btn, opts()); };
   range.addEventListener("input", () => setBpm(Number(range.value), true));
   val.addEventListener("focus", () => val.select());
@@ -4593,7 +4828,9 @@ SONGS.forEach(s => {
   click.addEventListener("change", restartIfPlaying);
   reset.addEventListener("click", () => { setBpm(base, true); restartIfPlaying(); });
   btn.addEventListener("click", () => (playing && playing.btn === btn) || btn.textContent === "読み込み中…" ? (stopAll(), btn.textContent = "▶ 鳴らす") : playSong(s, btn, opts()));
-});
+  return sec;
+}
+SONGS.forEach(s => { if (!s.hidden && (!s.viewOf || s.viewOf === s.id)) buildSong(s); });
 const HASH_ALIAS = { "#canonmelody": "#canon", "#canon-melody": "#canon", "#canon-var": "#canon", "#canon-bass": "#canon", "#canon-easy1": "#canon", "#canon-easy2": "#canon", "#amazing": "#amazing-duet", "#amazing-duet1": "#amazing-duet", "#amazing-duet2": "#amazing-duet", "#goinghome": "#largofull" };   // 前の目印で開いても新しい段へ
 // 閉じたら、開く前に見ていた棚の場所へ戻す（2026-12-25 本人「開いた瞬間のところに戻るとかにしたい」）。
 // 開いた時の「その本の、画面の中での高さ」を覚えておき、閉じたら同じ高さに来るまで動かす
@@ -4622,7 +4859,8 @@ document.addEventListener("click", e => {
 // 目次や目印で曲を指したら、その曲を開いてそこへ移る
 function openSong(hash, keepTop, tapped) {   // keepTop: いまの曲の上端の位置。楽譜の切り替えでは画面を動かさない
   if (!hash || !/^#[A-Za-z0-9_-]+$/.test(hash)) return;
-  const target = document.querySelector(HASH_ALIAS[hash] || hash);
+  let target = document.querySelector(HASH_ALIAS[hash] || hash);
+  if (!target) { const s = SONGS.find(x => "#" + x.id === hash && !x.hidden); if (s) target = buildSong(s); }
   if (!target || !target.classList.contains("song")) return;
   document.querySelectorAll(".song[open]").forEach(d => { if (d !== target) d.open = false; });
   if (keepTop == null) rememberPlace(target, tapped);
